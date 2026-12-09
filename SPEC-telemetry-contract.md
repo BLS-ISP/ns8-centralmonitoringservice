@@ -53,7 +53,7 @@ python -c "import pathlib, sys; bad = [str(p) for p in pathlib.Path('.').rglob('
 python -m pytest tests/contract -v
 
 # Optional container-based promtool check when Docker daemon is active
-docker run --rm --entrypoint promtool -v "${PWD}/shared/rules:/rules:ro" quay.io/prometheus/prometheus:v2.54.1 check rules /rules/ns8-cluster.yml /rules/linux-node.yml /rules/windows-node.yml /rules/proxmox-ve.yml /rules/blackbox-web-ssl.yml /rules/snmp-network-ups.yml
+docker run --rm --entrypoint promtool -v "${PWD}/shared/rules:/rules:ro" quay.io/prometheus/prometheus:v3.13.7 check rules /rules/ns8-cluster.yml /rules/linux-node.yml /rules/windows-node.yml /rules/proxmox-ve.yml /rules/blackbox-web-ssl.yml /rules/snmp-network-ups.yml
 ```
 
 ---

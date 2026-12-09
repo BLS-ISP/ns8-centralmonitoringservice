@@ -201,7 +201,7 @@
   },
   "about": {
     "title": "About Central Monitoring Collector",
-    "description": "Rootless NethServer 8 site collector built on Grafana Alloy v1.4.2 and Proxmox VE Exporter for secure multi-tenant MSP monitoring.",
+    "description": "Rootless NethServer 8 site collector built on Grafana Alloy v1.22.0 and Proxmox VE Exporter for secure multi-tenant MSP monitoring.",
     "architecture_title": "Key Capabilities",
     "feature_zero_wan": "Outbound HTTPS push (TCP/443) — zero inbound firewall port-forwards required at customer sites.",
     "feature_local_ns8": "Zero-touch local NethServer 8 host, mdadm RAID, cgroups v2 pods, Restic backup, container, and systemd monitoring.",

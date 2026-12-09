@@ -3984,7 +3984,7 @@ async def test_15_v111_ns8_app_drawer_logos_ns8_apps_9of9_compliance_and_repomd(
             shot_file = repomd_v111_out / shot_rel
             assert shot_file.is_file(), f"Missing copied screenshot {shot_file}"
             _verify_png_header_and_crc(shot_file.read_bytes())
-        assert entry["versions"][0]["tag"] == "1.1.1"
+        assert entry["versions"][0]["tag"] == "1.2.0"
 
 
 

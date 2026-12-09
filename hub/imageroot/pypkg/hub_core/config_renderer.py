@@ -32,6 +32,7 @@ def render_prometheus_yaml(
         "global:",
         "  scrape_interval: 30s",
         "  evaluation_interval: 30s",
+        "  fallback_scrape_protocol: PrometheusText0.0.4",
         "  external_labels:",
         f"    cluster: {yaml_quote(module_id)}",
         '    prometheus_replica: "0"',
@@ -138,7 +139,7 @@ def render_loki_yaml(
     s3_insecure: bool = False,
     s3_path_style: bool = True,
 ) -> str:
-    """Render multi-tenant Loki 3.1 TSDB v13 configuration for local or S3 storage."""
+    """Render multi-tenant Loki 3.7 TSDB v13 configuration for local or S3 storage."""
     retention_hours = max(24, int(loki_retention_days) * 24)
     object_store, storage_block, delete_store = render_loki_storage_blocks(
         storage_mode=storage_mode,

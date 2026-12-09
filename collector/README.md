@@ -1,6 +1,6 @@
 # Central Monitoring Collector (`central-monitoring-collector`)
 
-Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.1.1`).
+Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.2.0`).
 
 Central Monitoring Collector is a lightweight, rootless site telemetry and log shipper installed on customer NethServer 8 clusters (`min-core >= 3.0.0`, Rocky Linux 9 and Debian 12). It harvests local NS8 host metrics, Restic backup states, rootless/rootful NS8 pod & container `cgroups v2` resource usage, systemd journal logs, and customer LAN infrastructure (Proxmox VE, Windows Server, Linux, SNMP v2c/v3 appliances, custom exporters, and LAN Syslog), delivering all telemetry outbound over TLS (`HTTPS :443`) to **Central Monitoring Hub** with local disk-backed Write-Ahead Log (WAL) buffering.
 
@@ -26,7 +26,7 @@ flowchart LR
 
         subgraph POD["Pod: central-monitoring-collector"]
             PVE["pve-exporter (:9221) — Conditional: Proxmox enabled"]
-            ALLOY["Grafana Alloy v1.4.2 — Loopback API 127.0.0.1:12345"]
+            ALLOY["Grafana Alloy v1.22.0 — Loopback API 127.0.0.1:12345"]
             ALLOY -->|"Scrape 127.0.0.1:9221"| PVE
         end
 
@@ -43,8 +43,8 @@ flowchart LR
 | Unit | Pinned OCI Image / Binary | Network & Mounts | Purpose |
 |---|---|---|---|
 | `central-monitoring-collector.service` | Podman infra container | `slirp4netns:allow_host_loopback=true` (+ optional `${PODMAN_SYSLOG_ARGS}` publishing `${SYSLOG_PORT}:5514/udp` & `/tcp` when Syslog receiver is enabled) | Manages the shared rootless Podman pod namespace. |
-| `alloy.service` | `docker.io/grafana/alloy:v1.4.2` | Internal `127.0.0.1:12345`; mounts `/proc:/host/proc:ro`, `/sys:/host/sys:ro`, `/:/host/root:ro`, `/var/log/journal:/var/log/journal:ro`, and SELinux-shared `:ro,z`/`:z` directories `alloy-conf`, `secrets`, `textfile`, `alloy-wal` | Scrapes local NS8 host + LAN targets, ingests Journald + optional Syslog, stamps `customer`, `site`, `device_role`, and `collector_id`, and pushes via WAL-backed Remote-Write & Loki Write. |
-| `pve-exporter.service` | `docker.io/prompve/prometheus-pve-exporter:3.4.5` | Pod-loopback `127.0.0.1:9221`; mounts `%E/state/pve-conf:/etc/prometheus:ro,z` | Started **conditionally** only when at least one enabled `proxmox` LAN target exists; `alloy.service` runs a `:9221` TCP readiness loop when active. |
+| `alloy.service` | `docker.io/grafana/alloy:v1.22.0` | Internal `127.0.0.1:12345`; mounts `/proc:/host/proc:ro`, `/sys:/host/sys:ro`, `/:/host/root:ro`, `/var/log/journal:/var/log/journal:ro`, and SELinux-shared `:ro,z`/`:z` directories `alloy-conf`, `secrets`, `textfile`, `alloy-wal` | Scrapes local NS8 host + LAN targets, ingests Journald + optional Syslog, stamps `customer`, `site`, `device_role`, and `collector_id`, and pushes via WAL-backed Remote-Write & Loki Write. |
+| `pve-exporter.service` | `docker.io/prompve/prometheus-pve-exporter:3.12.0` | Pod-loopback `127.0.0.1:9221`; mounts `%E/state/pve-conf:/etc/prometheus:ro,z` | Started **conditionally** only when at least one enabled `proxmox` LAN target exists; `alloy.service` runs a `:9221` TCP readiness loop when active. |
 | `ns8-collector-textfile.service` | `%h/.config/bin/collect-ns8-metrics` | Host network/filesystem (`Type=oneshot`) | Harvests Restic backups, `cgroups v2` NS8 pod/module metrics, containers, and systemd states into `state/textfile/ns8.prom`. |
 | `ns8-collector-textfile.timer` | Triggers `ns8-collector-textfile.service` | `OnBootSec=15s`, `OnUnitActiveSec=60s` | Refreshes `ns8.prom` every 60 seconds cleanly on Python 3.9+ without root privileges. |
 

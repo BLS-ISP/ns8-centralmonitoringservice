@@ -25,14 +25,14 @@ EXPECTED_SYSTEMD_UNITS = {
 
 EXPECTED_PINNED_IMAGE_REPOS = [
     "central-monitoring-hub-gateway",
-    "quay.io/prometheus/prometheus:v2.54.1",
-    "quay.io/prometheus/alertmanager:v0.27.0",
-    "docker.io/grafana/loki:3.1.1",
-    "docker.io/grafana/grafana-oss:11.2.2",
-    "quay.io/prometheuscommunity/prom-label-proxy:v0.11.0",
-    "quay.io/prometheus/blackbox-exporter:v0.25.0",
-    "quay.io/prometheus/snmp-exporter:v0.26.0",
-    "quay.io/thanos/thanos:v0.36.1",
+    "quay.io/prometheus/prometheus:v3.13.7",
+    "quay.io/prometheus/alertmanager:v0.35.1",
+    "docker.io/grafana/loki:3.7.11",
+    "docker.io/grafana/grafana:13.4.0-distroless-slim",
+    "quay.io/prometheuscommunity/prom-label-proxy:v0.16.2",
+    "quay.io/prometheus/blackbox-exporter:v0.30.0",
+    "quay.io/prometheus/snmp-exporter:v0.31.0",
+    "quay.io/thanos/thanos:v0.42.5",
 ]
 
 

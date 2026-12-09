@@ -172,10 +172,10 @@ def normalize_semver_tag(raw_tag: str) -> tuple[str, bool, str]:
     """Return (ns8_semver_tag, is_testing, oci_image_tag)."""
     cleaned = raw_tag.strip()
     if not cleaned or cleaned in {"latest", "main", "master"}:
-        return "1.1.1", False, cleaned or "latest"
+        return "1.2.0", False, cleaned or "latest"
     semver = cleaned[1:] if cleaned.startswith("v") and len(cleaned) > 1 and cleaned[1].isdigit() else cleaned
     if not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\Z", semver):
-        return "1.1.1", True, cleaned
+        return "1.2.0", True, cleaned
     is_testing = "-" in semver
     return semver, is_testing, semver
 
@@ -273,7 +273,7 @@ def generate_repository(
     *,
     root: Path = REPO_ROOT,
     org: str = "bls-isp",
-    tag: str = "1.1.1",
+    tag: str = "1.2.0",
     repo_name: str = "ns8-centralmonitoringservice",
     output_dir: Path,
     strict_assets: bool = False,
@@ -403,8 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--tag",
-        default="1.1.1",
-        help="Release version tag to advertise in Software Center (e.g. 1.1.1 or v1.1.1).",
+        default="1.2.0",
+        help="Release version tag to advertise in Software Center (e.g. 1.2.0 or v1.2.0).",
     )
     parser.add_argument(
         "--repo-name",

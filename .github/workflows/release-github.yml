@@ -57,7 +57,7 @@ jobs:
             const bodyLines = [
               `## NS8 Central Monitoring Service \`v${cleanVer}\``,
               "",
-              "Multi-tenant MSP monitoring, logging, alerting, and Grafana 11 NOC portal for **NethServer 8**, Proxmox VE, Windows, Linux, Web/SSL, and SNMP infrastructure.",
+              "Multi-tenant MSP monitoring, logging, alerting, and Grafana 13 NOC portal for **NethServer 8**, Proxmox VE, Windows, Linux, Web/SSL, and SNMP infrastructure.",
               "",
               "### OCI Container Images (GHCR)",
               `- **Central Monitoring Hub:** \`ghcr.io/${ghcrOwner}/central-monitoring-hub:${cleanVer}\``,

@@ -26,14 +26,14 @@ Implement the standalone rootless NethServer 8 Software Center module `central-m
 - **NS8 Runtime:** Python 3 (`/usr/local/agent/pypkg/agent`), Bash, `systemd --user`, Rootless Podman (`--network=slirp4netns:allow_host_loopback=true` so `10.0.2.2` reaches host `ns8-ldapproxy` and Smarthost).
 - **Pinned Container Images (`org.nethserver.images` label in `hub/Containerfile`):**
   - `ghcr.io/<org>/central-monitoring-hub-gateway:<tag>` (built from `hub/gateway/Containerfile`, Python 3.12-slim + `aiohttp`)
-  - `quay.io/prometheus/prometheus:v2.54.1`
-  - `quay.io/prometheus/alertmanager:v0.27.0`
-  - `docker.io/grafana/loki:3.1.1`
-  - `docker.io/grafana/grafana-oss:11.2.2`
-  - `quay.io/prometheuscommunity/prom-label-proxy:v0.11.0`
-  - `quay.io/prometheus/blackbox-exporter:v0.25.0`
-  - `quay.io/prometheus/snmp-exporter:v0.26.0`
-  - `quay.io/thanos/thanos:v0.36.1`
+  - `quay.io/prometheus/prometheus:v3.13.7`
+  - `quay.io/prometheus/alertmanager:v0.35.1`
+  - `docker.io/grafana/loki:3.7.11`
+  - `docker.io/grafana/grafana:13.4.0-distroless-slim`
+  - `quay.io/prometheuscommunity/prom-label-proxy:v0.16.2`
+  - `quay.io/prometheus/blackbox-exporter:v0.30.0`
+  - `quay.io/prometheus/snmp-exporter:v0.31.0`
+  - `quay.io/thanos/thanos:v0.42.5`
 - **Detected Local Host Runtimes (Windows):**
   - `Python 3.14.10` (`pytest 9.2.0`, `jsonschema 4.26.0`, `sqlite3 3.50.4`), `Node.js v26.13.1`, `npm 11.20.0`, `git 2.56.0.windows.4`, `docker.exe` (`go` not installed locally).
 

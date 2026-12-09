@@ -118,7 +118,7 @@ test("NS8 UI Rule #3: en and de translation parity and mandatory NS8 keys", () =
   assert.ok(!deRaw.includes("{min}") && !deRaw.includes("{max}"));
 });
 
-test("v1.0.3–v1.1.1 UX & ns8-apps 9/9 compliance: logos, 5-lang metadata, shortcuts, About.vue, and version 1.1.1", () => {
+test("v1.0.3–v1.2.0 UX & ns8-apps 9/9 compliance: logos, 5-lang metadata, shortcuts, About.vue, and version 1.2.0", () => {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(uiRoot, "package.json"), "utf8")
   );
@@ -131,8 +131,8 @@ test("v1.0.3–v1.1.1 UX & ns8-apps 9/9 compliance: logos, 5-lang metadata, shor
   const shortcuts = JSON.parse(
     fs.readFileSync(path.join(uiRoot, "public", "shortcuts.json"), "utf8")
   );
-  assert.equal(pkg.version, "1.1.1");
-  assert.equal(cfg.version, "1.1.1");
+  assert.equal(pkg.version, "1.2.0");
+  assert.equal(cfg.version, "1.2.0");
   assert.ok(Array.isArray(shortcuts));
   assert.deepEqual(meta.categories, ["monitoring", "system_administration"]);
   assert.deepEqual(cfg.categories, ["monitoring", "system_administration"]);

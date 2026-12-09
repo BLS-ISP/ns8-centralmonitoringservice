@@ -1,4 +1,4 @@
-"""Alertmanager v0.27 Multi-Channel & Per-Customer Routing Configurer + Test Alert Dispatcher."""
+"""Alertmanager v0.35 Multi-Channel & Per-Customer Routing Configurer + Test Alert Dispatcher."""
 
 from __future__ import annotations
 
@@ -196,7 +196,7 @@ def render_alertmanager_yaml(
     smarthost_info: dict[str, Any],
     tenants_map: dict[str, dict[str, Any]],
 ) -> str:
-    """Render deterministic Alertmanager v0.27 YAML without external PyYAML dependency."""
+    """Render deterministic Alertmanager v0.35 YAML without external PyYAML dependency."""
     group_wait = str(cfg.get("group_wait") or "30s")
     group_interval = str(cfg.get("group_interval") or "5m")
     repeat_interval = str(cfg.get("repeat_interval") or "4h")

@@ -1,10 +1,10 @@
-# NS8 Central Monitoring Service (`v1.1.1`)
+# NS8 Central Monitoring Service (`v1.2.0`)
 
 Multi-tenant open-source observability, metrics, and centralized logging platform for **Managed Service Providers (MSPs)** built on **NethServer 8 (NS8)** — engineered as a drop-in replacement for legacy fleet monitoring systems (**PRTG, Checkmk, and Zabbix**) across **> 1,500 monitored systems**.
 
 This monorepo packages two standalone, **100% rootless** NethServer 8 Software Center modules together with their shared canonical telemetry, alert-rule, schema, and dashboard contract (`shared/`):
 
-1. **`central-monitoring-hub` ([`hub/`](hub/README.md)):** Central monitoring, log aggregation, alerting, and multi-org portal server combining **Prometheus**, **Thanos** (optional S3/MinIO long-term object storage), **Grafana OSS 11** (6 pre-provisioned Enterprise NOC dashboards), **Loki**, **Alertmanager**, **Blackbox Exporter**, **SNMP Exporter**, **`prom-label-proxy`**, a security-hardened **Auth & Tenancy Gateway**, built-in **Rootless Linux `cgroups v2` Hub Self-Monitoring**, live **AD/LDAPv3 Group & User Multi-Select SSO**, and a **1-Click Onboarding Bundle Generator** for standalone **Grafana Alloy** agents (Windows, Linux, and Docker).
+1. **`central-monitoring-hub` ([`hub/`](hub/README.md)):** Central monitoring, log aggregation, alerting, and multi-org portal server combining **Prometheus**, **Thanos** (optional S3/MinIO long-term object storage), **Grafana 13** (distroless, 6 pre-provisioned Enterprise NOC dashboards), **Loki**, **Alertmanager**, **Blackbox Exporter**, **SNMP Exporter**, **`prom-label-proxy`**, a security-hardened **Auth & Tenancy Gateway**, built-in **Rootless Linux `cgroups v2` Hub Self-Monitoring**, live **AD/LDAPv3 Group & User Multi-Select SSO**, and a **1-Click Onboarding Bundle Generator** for standalone **Grafana Alloy** agents (Windows, Linux, and Docker).
 2. **`central-monitoring-collector` ([`collector/`](collector/README.md)):** Lightweight rootless NS8 module (powered by **Grafana Alloy** + an on-demand **Proxmox VE Exporter** sidecar) deployed on customer NS8 clusters behind NAT/CGNAT and overlapping RFC1918 subnets (e.g., `192.168.1.0/24`). Automatically harvests cluster-wide NS8 host, **Linux `cgroups v2` pod/module** (`ns8_module_*`, `ns8_pod_unit_*`), container, systemd, and Restic backup telemetry (`ns8.prom`), scrapes LAN systems (Windows, Linux, Proxmox VE, switches, firewalls, UPS units, Synology/QNAP NAS, and RFC 3805 network printers via SNMP v2c/v3 & Syslog), buffers outages locally via disk-backed Write-Ahead-Logs (WAL), and pushes telemetry outbound over HTTPS with bearer-token authentication.
 
 > [!IMPORTANT]
@@ -208,7 +208,7 @@ All static validators, Draft-07 schema checks, backend/security test suites, and
 | `python -m pytest tests -v` | Runs the full 261-test Python suite (contract, Hub core, tenancy/gateway security, live AD/LDAPv3, multi-user portals & 1-click MSP view, cgroups-v2 NS8 pod/module harvester, 6 NOC dashboards, probes/alerting, Cockpit UI compliance, site collector, and async E2E lifecycle tests) |
 | `npm --prefix hub/ui ci && npm --prefix hub/ui run build` | Installs dependencies and builds the production Hub Cockpit UI bundle into `hub/ui/dist/` |
 | `npm --prefix collector/ui ci && npm --prefix collector/ui run build` | Installs dependencies and builds the production Collector Cockpit UI bundle into `collector/ui/dist/` |
-| `docker run --rm -v "${PWD}:/w:ro" -w /w --entrypoint promtool quay.io/prometheus/prometheus:v2.54.1 check rules shared/rules/*.yml` | Validates all 6 standard MSP Prometheus alert rule packs (81 rules) using upstream `promtool` |
+| `docker run --rm -v "${PWD}:/w:ro" -w /w --entrypoint promtool quay.io/prometheus/prometheus:v3.13.7 check rules shared/rules/*.yml` | Validates all 6 standard MSP Prometheus alert rule packs (81 rules) using upstream `promtool` |
 | `bash hub/test-module.sh <ns8-leader-ip>` / `bash collector/test-module.sh <ns8-leader-ip>` | Executes the NethServer 8 Robot Framework end-to-end test suites against a live NS8 test cluster over SSH/`api-cli` |
 
 ---

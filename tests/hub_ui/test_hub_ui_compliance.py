@@ -901,8 +901,8 @@ def test_v104_settings_ldap_multiselect_groups_users_and_tester() -> None:
     """Verify v1.0.4 AD/LDAP live group+user discovery, NsMultiSelect pickers, and interactive user tester."""
     pkg_data = json.loads((HUB_UI_ROOT / "package.json").read_text(encoding="utf-8"))
     cfg_data = json.loads((HUB_UI_ROOT / "public" / "config.json").read_text(encoding="utf-8"))
-    assert pkg_data["version"] == "1.1.1"
-    assert cfg_data["version"] == "1.1.1"
+    assert pkg_data["version"] == "1.2.0"
+    assert cfg_data["version"] == "1.2.0"
 
     settings_src = (HUB_SRC_ROOT / "views" / "Settings.vue").read_text(encoding="utf-8")
     for token in (

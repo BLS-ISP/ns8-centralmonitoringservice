@@ -85,7 +85,7 @@ def test_emitted_ns8_metrics_match_ns8_cluster_alert_rules(state_dir: Path) -> N
             ContainerRecord(
                 module_id="central-monitoring-collector1",
                 container="alloy",
-                image="docker.io/grafana/alloy:v1.4.2",
+                image="docker.io/grafana/alloy:v1.22.0",
                 running=True,
                 restarts=0,
             ),
@@ -152,7 +152,7 @@ def test_emitted_ns8_metrics_match_ns8_cluster_alert_rules(state_dir: Path) -> N
 
     assert (
         'ns8_container_info{module_id="central-monitoring-collector1",container="alloy",'
-        'image="docker.io/grafana/alloy:v1.4.2"} 1'
+        'image="docker.io/grafana/alloy:v1.22.0"} 1'
     ) in rendered
     assert 'ns8_container_running{module_id="nextcloud1",container="nextcloud-app"} 0' in rendered
     assert (

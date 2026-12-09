@@ -538,7 +538,7 @@ def render_alloy_river(cfg: CollectorConfig, targets: list[dict[str, Any]]) -> s
     """Render complete deterministic Grafana Alloy River configuration."""
     lines: list[str] = [
         "// ============================================================================",
-        "// NS8 Central Monitoring Service — Site Collector (Grafana Alloy v1.4.2)",
+        "// NS8 Central Monitoring Service — Site Collector (Grafana Alloy v1.22.0)",
         f"// Customer: {cfg.customer or 'unconfigured'} | Site: {cfg.site or 'unconfigured'} | Collector: {cfg.collector_id or 'unconfigured'}",
         f"// WAL Max Disk Cap: {cfg.wal_max_disk_mb} MiB",
         "// ============================================================================",

@@ -26,7 +26,7 @@ Build the security-critical multi-tenancy boundary inside `central-monitoring-hu
 ## Tech Stack
 
 - **Gateway Service:** Python 3.12+ (`aiohttp` async HTTP server/client + WebSocket proxy, pure-Python Snappy framing/block codec & Protobuf varint/length-delimited `WriteRequest` / `PushRequest` wire codec).
-- **PromQL AST Isolation:** `quay.io/prometheuscommunity/prom-label-proxy:v0.11.0` (`--label=customer --header-name=X-Scope-OrgID --upstream=${PROMQL_UPSTREAM_URL} --insecure-listen-address=127.0.0.1:9095 --enable-label-apis=true`).
+- **PromQL AST Isolation:** `quay.io/prometheuscommunity/prom-label-proxy:v0.16.2` (`--label=customer --header-name=X-Scope-OrgID --upstream=${PROMQL_UPSTREAM_URL} --insecure-listen-address=127.0.0.1:9095 --enable-label-apis=true`).
 - **LDAP Discovery:** NS8 Python `agent.ldapproxy.Ldapproxy` connecting from Grafana container to `10.0.2.2:<ldap_port>`.
 - **Detected Local Host Runtimes (Windows):**
   - `Python 3.14.10` (`aiohttp 3.14.5`, `pytest 9.2.0`, `pytest-asyncio 1.5.0`, `httpx 0.28.1`, `jsonschema 4.26.0`, `cryptography 49.0.0`), `docker.exe`.

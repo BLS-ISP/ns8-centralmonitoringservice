@@ -606,6 +606,8 @@ class TestStaticHygieneAndLFCompliance:
 
         containerfile = (REPO_ROOT / "hub" / "gateway" / "Containerfile").read_text(encoding="utf-8")
         assert "python:3.12-slim" in containerfile
+        assert "apt-get upgrade -y" in containerfile
+        assert "ensurepip" in containerfile
         assert "USER " in containerfile
 
     def test_strict_python39_compatibility_across_all_owned_files(self):

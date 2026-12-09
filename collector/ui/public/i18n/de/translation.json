@@ -201,7 +201,7 @@
   },
   "about": {
     "title": "Über Central Monitoring Collector",
-    "description": "Rootless NethServer-8-Standortkollektor auf Basis von Grafana Alloy v1.4.2 und Proxmox VE Exporter für mandantenfähiges MSP-Monitoring.",
+    "description": "Rootless NethServer-8-Standortkollektor auf Basis von Grafana Alloy v1.22.0 und Proxmox VE Exporter für mandantenfähiges MSP-Monitoring.",
     "architecture_title": "Architekturmerkmale",
     "feature_zero_wan": "Ausgehender HTTPS-Push (TCP/443) — keinerlei eingehende Firewall-Portfreigaben beim Kunden nötig.",
     "feature_local_ns8": "Automatische Überwachung des lokalen NethServer-8-Knotens, mdadm-RAID, cgroups-v2-Pods, Restic-Backups, Container und Systemd.",

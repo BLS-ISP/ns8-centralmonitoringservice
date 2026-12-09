@@ -474,11 +474,16 @@ def test_ns8_backend_8_rules_and_containerfile_compliance() -> None:
     assert (IMAGEROOT / "bin" / "module-dump-state").is_file()
     assert (IMAGEROOT / "bin" / "module-cleanup-state").is_file()
     assert (IMAGEROOT / "update-module.d" / "20pull_images").is_file()
+    assert (IMAGEROOT / "update-module.d" / "50update").is_file()
+    pull_txt = (IMAGEROOT / "update-module.d" / "20pull_images").read_text(encoding="utf-8")
+    assert "docker.io/grafana/alloy:v1.22.0" in pull_txt
+    assert "docker.io/prompve/prometheus-pve-exporter:3.12.0" in pull_txt
+    assert "agent.dump_env()" in pull_txt
 
     # Rule 8 & Containerfile metadata
     cf_text = (COLLECTOR_ROOT / "Containerfile").read_text(encoding="utf-8")
-    assert "docker.io/grafana/alloy:v1.4.2" in cf_text
-    assert "docker.io/prompve/prometheus-pve-exporter:3.4.5" in cf_text
+    assert "docker.io/grafana/alloy:v1.22.0" in cf_text
+    assert "docker.io/prompve/prometheus-pve-exporter:3.12.0" in cf_text
     assert 'org.nethserver.rootfull="0"' in cf_text
     assert 'org.nethserver.flags=""' not in cf_text
     assert 'org.nethserver.volumes=""' not in cf_text

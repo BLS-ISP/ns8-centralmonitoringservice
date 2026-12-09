@@ -5,7 +5,7 @@ After=central-monitoring-collector.service pve-exporter.service
 
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
-Environment=GRAFANA_ALLOY_IMAGE=docker.io/grafana/alloy:v1.4.2
+Environment=GRAFANA_ALLOY_IMAGE=docker.io/grafana/alloy:v1.22.0
 EnvironmentFile=%E/state/environment
 WorkingDirectory=%E/state
 Restart=on-failure

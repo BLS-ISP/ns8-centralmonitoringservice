@@ -1,7 +1,7 @@
 # NethServer 8 Rootless Module Image: central-monitoring-collector
 # Packages collector/imageroot/ and collector/ui/dist/ with strict LF normalization & +x permissions.
 
-FROM docker.io/library/alpine:3.20 AS stage-prep
+FROM docker.io/library/alpine:3.23 AS stage-prep
 COPY imageroot /imageroot
 COPY ui/dist /ui
 RUN find /imageroot -name "__pycache__" -type d -exec rm -rf {} + && \
@@ -21,6 +21,6 @@ LABEL org.opencontainers.image.title="Central Monitoring Collector" \
       org.nethserver.authorizations="node:fwadm cluster:accountconsumer" \
       org.nethserver.rootfull="0" \
       org.nethserver.min-core="3.0.0" \
-      org.nethserver.images="docker.io/grafana/alloy:v1.4.2 docker.io/prompve/prometheus-pve-exporter:3.4.5"
+      org.nethserver.images="docker.io/grafana/alloy:v1.22.0 docker.io/prompve/prometheus-pve-exporter:3.12.0"
 
 ENTRYPOINT [ "/" ]

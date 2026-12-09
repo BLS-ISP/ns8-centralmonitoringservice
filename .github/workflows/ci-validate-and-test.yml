@@ -142,9 +142,9 @@ jobs:
         run: python scripts/validate-monorepo.py --strict
 
   validate-observability-configs:
-    name: Upstream Container Config Validation (promtool / amtool / loki / blackbox / alloy)
+    name: Upstream Container Config, Upgrade & Smoke Validation (promtool / amtool / loki / grafana / snmp / alloy)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -156,13 +156,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate Prometheus alert rule packs with promtool
+      - name: Validate Prometheus alert rule packs with promtool (v3.13.7 LTS)
         run: |
           docker run --rm \
             -v "${GITHUB_WORKSPACE}:/workspace:ro" \
             -w /workspace \
             --entrypoint promtool \
-            quay.io/prometheus/prometheus:v2.54.1 \
+            quay.io/prometheus/prometheus:v3.13.7 \
             check rules shared/rules/*.yml
 
       - name: Render real Hub, Tenancy & Collector configs via Python modules
@@ -181,6 +181,7 @@ jobs:
           from hub_core.config_renderer import render_all_configs, render_loki_yaml
           from hub_alerting.alertmanager_config import render_alertmanager_yaml
           from hub_alerting.blackbox_config import render_blackbox_config
+          from hub_alerting.snmp_config import render_snmp_config
           from hub_tenancy.store import save_tenant
           from hub_tenancy.bundle_renderer import generate_agent_bundle
           from collector_lib.alloy_renderer import CollectorConfig, render_alloy_river
@@ -222,8 +223,33 @@ jobs:
               encoding="utf-8",
           )
 
-          # 2. Real Blackbox & Alertmanager configs from hub_alerting
+          # 2. Real Blackbox, SNMP & Alertmanager configs from hub_alerting
           render_blackbox_config(config_dir / "blackbox" / "blackbox.yml", state_dir=state_dir)
+          render_snmp_config(
+              [
+                  {
+                      "id": "sw01",
+                      "target_type": "snmp",
+                      "snmp_version": "v2c",
+                      "snmp_community": "public",
+                  },
+                  {
+                      "id": "fw01",
+                      "target_type": "snmp",
+                      "snmp_version": "v3",
+                      "snmp_v3": {
+                          "security_level": "authPriv",
+                          "username": "nocmon",
+                          "auth_protocol": "SHA256",
+                          "auth_password": "AuthPassWord123!",
+                          "priv_protocol": "AES",
+                          "priv_password": "PrivPassWord123!",
+                      },
+                  },
+              ],
+              config_dir / "snmp" / "snmp.yml",
+              state_dir=state_dir,
+          )
           am_yaml = render_alertmanager_yaml(
               cfg={
                   "group_wait": "30s",
@@ -348,45 +374,253 @@ jobs:
           PY
           chmod -R a+rX /tmp/ns8-cms-ci-configs
 
-      - name: Validate rendered Prometheus config with promtool
+      - name: Validate rendered Prometheus config with promtool (v3.13.7 LTS)
         run: |
           docker run --rm \
             -v "/tmp/ns8-cms-ci-configs/config/prometheus:/etc/prometheus:ro" \
             --entrypoint promtool \
-            quay.io/prometheus/prometheus:v2.54.1 \
+            quay.io/prometheus/prometheus:v3.13.7 \
             check config /etc/prometheus/prometheus.yml
 
-      - name: Validate rendered Alertmanager config with amtool
+      - name: Verify live Prometheus v2.54.1 -> v3.13.7 TSDB in-place upgrade compatibility
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ns8-cms-tsdb-upgrade
+          chmod 0777 /tmp/ns8-cms-tsdb-upgrade
+          docker run -d --rm --name prom-v2-seed --network host \
+            -v "/tmp/ns8-cms-ci-configs/config/prometheus:/etc/prometheus:ro" \
+            -v "/tmp/ns8-cms-tsdb-upgrade:/prometheus" \
+            quay.io/prometheus/prometheus:v2.54.1 \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --storage.tsdb.path=/prometheus \
+            --web.listen-address=127.0.0.1:19090 \
+            --web.enable-remote-write-receiver \
+            --web.enable-lifecycle
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:19090/-/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:19090/-/ready
+          docker stop -t 10 prom-v2-seed
+
+          docker run -d --rm --name prom-v3-upgrade --network host \
+            -v "/tmp/ns8-cms-ci-configs/config/prometheus:/etc/prometheus:ro" \
+            -v "/tmp/ns8-cms-tsdb-upgrade:/prometheus" \
+            quay.io/prometheus/prometheus:v3.13.7 \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --storage.tsdb.path=/prometheus \
+            --web.listen-address=127.0.0.1:19090 \
+            --web.enable-remote-write-receiver \
+            --web.enable-lifecycle \
+            --storage.tsdb.retention.time=30d \
+            --storage.tsdb.retention.size=50GB
+          trap 'docker stop -t 10 prom-v3-upgrade >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:19090/-/ready >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:19090/-/ready
+          docker stop -t 10 prom-v3-upgrade
+          trap - EXIT
+
+      - name: Validate rendered Alertmanager config with amtool (v0.35.1)
         run: |
           docker run --rm \
             -v "/tmp/ns8-cms-ci-configs/config/alertmanager:/cfg:ro" \
             --entrypoint amtool \
-            quay.io/prometheus/alertmanager:v0.27.0 \
+            quay.io/prometheus/alertmanager:v0.35.1 \
             check-config /cfg/alertmanager.yml
 
-      - name: Validate rendered Loki configs (local & s3 TSDB v13)
+      - name: Validate rendered Loki configs (local & s3 TSDB v13 on Loki 3.7.11)
         run: |
           for loki_cfg in loki.yaml loki-s3.yaml; do
             docker run --rm \
               --tmpfs /var/lib/loki:mode=0777 \
               -v "/tmp/ns8-cms-ci-configs/config/loki:/cfg:ro" \
-              docker.io/grafana/loki:3.1.1 \
+              docker.io/grafana/loki:3.7.11 \
               -verify-config -config.file="/cfg/${loki_cfg}"
           done
 
-      - name: Validate rendered Blackbox Exporter config
+      - name: Validate rendered Blackbox Exporter config (v0.30.0)
         run: |
           docker run --rm \
             -v "/tmp/ns8-cms-ci-configs/config/blackbox:/cfg:ro" \
-            quay.io/prometheus/blackbox-exporter:v0.25.0 \
+            quay.io/prometheus/blackbox-exporter:v0.30.0 \
             --config.check --config.file=/cfg/blackbox.yml
 
-      - name: Validate rendered Collector & Standalone Alloy configs with upstream alloy fmt
+      - name: Validate rendered SNMP Exporter v2c/v3 config (v0.31.0)
+        run: |
+          docker run --rm \
+            -v "/tmp/ns8-cms-ci-configs/config/snmp:/cfg:ro" \
+            quay.io/prometheus/snmp-exporter:v0.31.0 \
+            --dry-run --config.file=/cfg/snmp.yml
+
+      - name: Smoke-test Grafana 13.4.0-distroless-slim boot, provisioning & API
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ns8-cms-grafana-data
+          chmod 0777 /tmp/ns8-cms-grafana-data
+          docker run -d --rm --name grafana-v13-smoke --network host \
+            -e GF_SECURITY_ADMIN_PASSWORD=CiSmokePassword123! \
+            -v "/tmp/ns8-cms-ci-configs/config/grafana:/etc/grafana:ro" \
+            -v "/tmp/ns8-cms-grafana-data:/var/lib/grafana" \
+            docker.io/grafana/grafana:13.4.0-distroless-slim
+          trap 'docker logs grafana-v13-smoke 2>&1 | tail -n 60 || true; docker stop -t 10 grafana-v13-smoke >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:3000/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3000/api/health | tee /tmp/grafana-health.json
+          curl -sf -u "admin:CiSmokePassword123!" http://127.0.0.1:3000/api/orgs | grep -q '"id":1'
+          DASH_COUNT="$(curl -sf -u "admin:CiSmokePassword123!" 'http://127.0.0.1:3000/api/search?type=dash-db' | python -c 'import json,sys; print(len(json.load(sys.stdin)))')"
+          echo "Provisioned Grafana 13.4 dashboards loaded: ${DASH_COUNT}"
+          test "${DASH_COUNT}" -ge 6
+          docker stop -t 10 grafana-v13-smoke
+          trap - EXIT
+
+      - name: Smoke-test prom-label-proxy (v0.16.2), Thanos (v0.42.5) & PVE Exporter (3.12.0)
+        run: |
+          set -euo pipefail
+          docker run --rm quay.io/prometheuscommunity/prom-label-proxy:v0.16.2 --help 2>&1 | grep -q -- "--enable-label-apis"
+          docker run --rm quay.io/thanos/thanos:v0.42.5 query --help 2>&1 | grep -q -- "--endpoint"
+          docker run --rm quay.io/thanos/thanos:v0.42.5 sidecar --help 2>&1 | grep -q -- "--objstore.config-file"
+          docker run --rm quay.io/thanos/thanos:v0.42.5 store --help 2>&1 | grep -q -- "--objstore.config-file"
+          docker run --rm --entrypoint python3 docker.io/prompve/prometheus-pve-exporter:3.12.0 -c "import socket; print('pve-exporter python3 OK')"
+
+      - name: Validate rendered Collector & Standalone Alloy configs with upstream alloy fmt (v1.22.0)
         run: |
           for cfg in /tmp/ns8-cms-ci-configs/alloy/*.alloy; do
             echo "Checking Alloy syntax: $(basename "$cfg")"
             docker run --rm \
               -v "/tmp/ns8-cms-ci-configs/alloy:/cfg:ro" \
-              docker.io/grafana/alloy:v1.4.2 \
+              docker.io/grafana/alloy:v1.22.0 \
               fmt "/cfg/$(basename "$cfg")" >/dev/null
           done
+
+  trivy-cve-scan:
+    name: Trivy 0.77.0 Container Vulnerability Gate (All 11 Hub & Collector Images)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build hardened central-monitoring-hub-gateway & verify runtime hardening
+        run: |
+          set -euo pipefail
+          docker build -t central-monitoring-hub-gateway:ci-scan -f hub/gateway/Containerfile hub/gateway
+          docker run --rm --entrypoint python3 central-monitoring-hub-gateway:ci-scan -c "import aiohttp, snappy; print('aiohttp:', aiohttp.__version__)"
+          docker run --rm --entrypoint python3 central-monitoring-hub-gateway:ci-scan -c "import importlib.util, sys; assert importlib.util.find_spec('pip') is None and importlib.util.find_spec('setuptools') is None, 'packaging tools must be stripped from runtime stage'; print('runtime stripped OK')"
+
+      - name: Scan all 11 Hub & Collector images with Trivy 0.77.0
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          IMAGES = [
+              ("hub-gateway (local)", "central-monitoring-hub-gateway:ci-scan", True),
+              ("prometheus", "quay.io/prometheus/prometheus:v3.13.7", False),
+              ("alertmanager", "quay.io/prometheus/alertmanager:v0.35.1", False),
+              ("loki", "docker.io/grafana/loki:3.7.11", False),
+              ("grafana", "docker.io/grafana/grafana:13.4.0-distroless-slim", False),
+              ("prom-label-proxy", "quay.io/prometheuscommunity/prom-label-proxy:v0.16.2", False),
+              ("blackbox-exporter", "quay.io/prometheus/blackbox-exporter:v0.30.0", False),
+              ("snmp-exporter", "quay.io/prometheus/snmp-exporter:v0.31.0", False),
+              ("thanos", "quay.io/thanos/thanos:v0.42.5", False),
+              ("alloy", "docker.io/grafana/alloy:v1.22.0", False),
+              ("prometheus-pve-exporter", "docker.io/prompve/prometheus-pve-exporter:3.12.0", False),
+          ]
+
+          rows = []
+          totals = {"CRIT": 0, "fCRIT": 0, "HIGH": 0, "fHIGH": 0, "MED": 0, "LOW": 0, "FIX": 0}
+          blocking = []
+
+          for label, img, is_custom in IMAGES:
+              if not is_custom:
+                  subprocess.run(["docker", "pull", "-q", img], check=True)
+              proc = subprocess.run(
+                  [
+                      "docker", "run", "--rm",
+                      "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                      "-v", "trivy-ci-cache:/root/.cache",
+                      "docker.io/aquasec/trivy:0.77.0",
+                      "image", "--format", "json", "--quiet",
+                      img,
+                  ],
+                  capture_output=True,
+                  text=True,
+                  encoding="utf-8",
+                  errors="replace",
+              )
+              if proc.returncode != 0 or not proc.stdout.strip():
+                  print(f"ERROR scanning {img}: {proc.stderr}", file=sys.stderr)
+                  sys.exit(1)
+
+              data = json.loads(proc.stdout)
+              os_info = (data.get("Metadata") or {}).get("OS") or {}
+              os_str = f"{os_info.get('Family', 'scratch')} {os_info.get('Name', '')}".strip()
+
+              c = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
+              fc = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
+              fix_total = 0
+              top_fix = []
+              for res in data.get("Results") or []:
+                  for v in res.get("Vulnerabilities") or []:
+                      sev = v.get("Severity", "UNKNOWN")
+                      if sev in c:
+                          c[sev] += 1
+                      if v.get("FixedVersion"):
+                          fix_total += 1
+                          if sev in fc:
+                              fc[sev] += 1
+                          if sev in ("CRITICAL", "HIGH"):
+                              top_fix.append(f"{sev[0]}:{v.get('PkgName')}({v.get('VulnerabilityID')}->{v.get('FixedVersion')})")
+
+              totals["CRIT"] += c["CRITICAL"]
+              totals["fCRIT"] += fc["CRITICAL"]
+              totals["HIGH"] += c["HIGH"]
+              totals["fHIGH"] += fc["HIGH"]
+              totals["MED"] += c["MEDIUM"]
+              totals["LOW"] += c["LOW"]
+              totals["FIX"] += fix_total
+
+              rows.append((label, img, os_str, c["CRITICAL"], fc["CRITICAL"], c["HIGH"], fc["HIGH"], c["MEDIUM"], c["LOW"], fix_total, top_fix[:5]))
+              if fc["CRITICAL"] > 0:
+                  blocking.append((img, f"fixable CRITICAL={fc['CRITICAL']}: {top_fix[:5]}"))
+              if is_custom and fc["HIGH"] > 0:
+                  blocking.append((img, f"custom image fixable HIGH={fc['HIGH']}: {top_fix[:5]}"))
+
+          md = [
+              "### Trivy 0.77.0 Scan Summary (All 11 Hub & Collector Images)",
+              "",
+              "| Component | Image | OS | CRIT (fix) | HIGH (fix) | MED | LOW | Fixable | Top Fixable C/H |",
+              "| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :-: | :--- |",
+          ]
+          for label, img, os_str, cr, fcr, hi, fhi, me, lo, fx, tf in rows:
+              md.append(f"| {label} | `{img}` | {os_str} | {cr} ({fcr}) | {hi} ({fhi}) | {me} | {lo} | {fx} | {', '.join(tf) or '-'} |")
+          md.append(
+              f"| **TOTAL** | **11 images** | — | **{totals['CRIT']} ({totals['fCRIT']})** | **{totals['HIGH']} ({totals['fHIGH']})** | **{totals['MED']}** | **{totals['LOW']}** | **{totals['FIX']}** | — |"
+          )
+          summary_text = "\n".join(md) + "\n"
+          print(summary_text)
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as f:
+                  f.write(summary_text)
+
+          if blocking:
+              for img, reason in blocking:
+                  print(f"BLOCKING CVE GATE FAILURE [{img}]: {reason}", file=sys.stderr)
+              sys.exit(1)
+          print("OK: Trivy 0.77.0 gate passed (0 fixable CRITICAL across all 11 images; 0 fixable CRITICAL/HIGH in hub-gateway).")
+          PY

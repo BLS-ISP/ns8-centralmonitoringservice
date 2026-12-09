@@ -461,7 +461,7 @@ class LiveObservabilityBackends:
             return int(req.headers.get("X-Grafana-Org-Id", "1") or "1")
 
         async def health(_req: web.Request) -> web.Response:
-            return web.json_response({"database": "ok", "version": "11.2.2"})
+            return web.json_response({"database": "ok", "version": "13.4.0"})
 
         async def login_page(_req: web.Request) -> web.Response:
             return web.Response(

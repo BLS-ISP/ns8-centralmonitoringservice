@@ -1,4 +1,4 @@
-"""Renders SNMP Exporter v0.26 configuration (snmp.yml) with v2c/v3 auths and MSP MIB modules."""
+"""Renders SNMP Exporter v0.31 configuration (snmp.yml) with v2c/v3 auths and MSP MIB modules."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # Central Monitoring Hub (`central-monitoring-hub`)
 
-Developer and operator reference for the **Central Monitoring Hub** NethServer 8 rootless application module (`v1.1.0`).
+Developer and operator reference for the **Central Monitoring Hub** NethServer 8 rootless application module (`v1.2.0`).
 
 Central Monitoring Hub provides a turnkey, multi-tenant MSP observability, logging, alerting, and customer portal platform running inside a single rootless Podman pod on NethServer 8 (`min-core >= 3.0.0`, Rocky Linux 9 and Debian 12).
 
@@ -46,16 +46,16 @@ flowchart LR
 |---|---|---|---|
 | `hub-gateway` (Public Listener) | `ghcr.io/bls-isp/central-monitoring-hub-gateway:1.1.0` | `0.0.0.0:8080` -> Host `127.0.0.1:${TCP_PORT}` | Validates per-tenant `cms_v1_*` Bearer tokens (`SHA-256`), enforces tenant labels on Remote-Write & `X-Scope-OrgID` on Loki push, reverse-proxies Grafana UI while blocking `/metrics`, `/metrics/*`, mutating `/api/datasources`, `/api/alertmanager`, `/api/ruler`, and `/api/v1/provisioning` (`403 FORBIDDEN`). |
 | `hub-gateway` (`alert_relay`) | *(same container, internal listener)* | `127.0.0.1:9097` *(pod-only)* | Handles Ntfy/Gotify push notification relay (`POST /alert-relay/ntfy` & `POST /alert-relay/gotify`), health probe (`GET /-/healthy`), and local Hub NS8 host + `cgroups v2` pod metrics (`GET /metrics/ns8-node`). |
-| `grafana` | `docker.io/grafana/grafana-oss:11.2.2` | `127.0.0.1:3000` | Multi-Org visualization portal (`Org 1` MSP NOC view + isolated Customer Organizations `oid > 1` with 6 locked Enterprise NOC dashboards and AD/LDAP SSO). |
-| `loki` | `docker.io/grafana/loki:3.1.1` | `127.0.0.1:3100` | Multi-tenant log storage (`auth_enabled: true`) isolating every customer stream into its own `X-Scope-OrgID` tenant index. |
-| `prometheus` | `quay.io/prometheus/prometheus:v2.54.1` | `127.0.0.1:9090` | Central TSDB (`--web.enable-remote-write-receiver`, `--web.enable-lifecycle`), evaluates 6 fleet rule packs (81 rules) + custom rules, scrapes Blackbox, SNMP, Federation, and optional `hub-ns8-node`. |
-| `alertmanager` | `quay.io/prometheus/alertmanager:v0.27.0` | `127.0.0.1:9093` | Deduplicates, groups, silences (v2 API), and routes alerts directly to NS8 Smarthost SMTP, customer contacts, PSA webhooks, MS Teams, Slack, Telegram, and `:9097` push relays (`--cluster.listen-address=` disabled). |
-| `prom-label-proxy` | `quay.io/prometheuscommunity/prom-label-proxy:v0.11.0` | `127.0.0.1:9095` | Rewrites every Customer Org PromQL AST query (`--label=customer --header-name=X-Scope-OrgID`) so customers can never query another tenant's metrics. |
-| `blackbox-exporter` | `quay.io/prometheus/blackbox-exporter:v0.25.0` | `127.0.0.1:9115` | Executes external HTTP/HTTPS (`http_2xx`, `http_post_2xx`, `*_insecure`), TLS expiry, DNS (`dns_tcp`, `dns_udp`), TCP (`tcp_connect`), and `icmp` probes. |
-| `snmp-exporter` | `quay.io/prometheus/snmp-exporter:v0.26.0` | `127.0.0.1:9116` | Polls central SNMP v2c/v3 targets across `if_mib`, `apcupsd`, `synology`, `qnap`, `mikrotik`, `fortigate`, `printer` (RFC 3805), and `generic` MIB profiles. |
-| `thanos-query` *(S3 mode)* | `quay.io/thanos/thanos:v0.36.1` | `127.0.0.1:10902` (HTTP), `127.0.0.1:10901` (gRPC) | Unified PromQL query layer spanning real-time `thanos-sidecar` and historical S3 `thanos-store` blocks when `STORAGE_MODE=s3`. |
-| `thanos-sidecar` *(S3 mode)* | `quay.io/thanos/thanos:v0.36.1` | `127.0.0.1:10912` (HTTP), `127.0.0.1:10911` (gRPC) | Uploads compacted 2-hour Prometheus TSDB blocks to S3-compatible object storage (MinIO, Ceph RGW, Wasabi, AWS S3). |
-| `thanos-store` *(S3 mode)* | `quay.io/thanos/thanos:v0.36.1` | `127.0.0.1:10922` (HTTP), `127.0.0.1:10921` (gRPC) | Serves long-term historical TSDB blocks from S3 with local index caching (`thanos-store-data` volume). |
+| `grafana` | `docker.io/grafana/grafana:13.4.0-distroless-slim` | `127.0.0.1:3000` | Multi-Org visualization portal (`Org 1` MSP NOC view + isolated Customer Organizations `oid > 1` with 6 locked Enterprise NOC dashboards and AD/LDAP SSO). |
+| `loki` | `docker.io/grafana/loki:3.7.11` | `127.0.0.1:3100` | Multi-tenant log storage (`auth_enabled: true`) isolating every customer stream into its own `X-Scope-OrgID` tenant index. |
+| `prometheus` | `quay.io/prometheus/prometheus:v3.13.7` | `127.0.0.1:9090` | Central TSDB (`--web.enable-remote-write-receiver`, `--web.enable-lifecycle`), evaluates 6 fleet rule packs (81 rules) + custom rules, scrapes Blackbox, SNMP, Federation, and optional `hub-ns8-node`. |
+| `alertmanager` | `quay.io/prometheus/alertmanager:v0.35.1` | `127.0.0.1:9093` | Deduplicates, groups, silences (v2 API), and routes alerts directly to NS8 Smarthost SMTP, customer contacts, PSA webhooks, MS Teams, Slack, Telegram, and `:9097` push relays (`--cluster.listen-address=` disabled). |
+| `prom-label-proxy` | `quay.io/prometheuscommunity/prom-label-proxy:v0.16.2` | `127.0.0.1:9095` | Rewrites every Customer Org PromQL AST query (`--label=customer --header-name=X-Scope-OrgID`) so customers can never query another tenant's metrics. |
+| `blackbox-exporter` | `quay.io/prometheus/blackbox-exporter:v0.30.0` | `127.0.0.1:9115` | Executes external HTTP/HTTPS (`http_2xx`, `http_post_2xx`, `*_insecure`), TLS expiry, DNS (`dns_tcp`, `dns_udp`), TCP (`tcp_connect`), and `icmp` probes. |
+| `snmp-exporter` | `quay.io/prometheus/snmp-exporter:v0.31.0` | `127.0.0.1:9116` | Polls central SNMP v2c/v3 targets across `if_mib`, `apcupsd`, `synology`, `qnap`, `mikrotik`, `fortigate`, `printer` (RFC 3805), and `generic` MIB profiles. |
+| `thanos-query` *(S3 mode)* | `quay.io/thanos/thanos:v0.42.5` | `127.0.0.1:10902` (HTTP), `127.0.0.1:10901` (gRPC) | Unified PromQL query layer spanning real-time `thanos-sidecar` and historical S3 `thanos-store` blocks when `STORAGE_MODE=s3`. |
+| `thanos-sidecar` *(S3 mode)* | `quay.io/thanos/thanos:v0.42.5` | `127.0.0.1:10912` (HTTP), `127.0.0.1:10911` (gRPC) | Uploads compacted 2-hour Prometheus TSDB blocks to S3-compatible object storage (MinIO, Ceph RGW, Wasabi, AWS S3). |
+| `thanos-store` *(S3 mode)* | `quay.io/thanos/thanos:v0.42.5` | `127.0.0.1:10922` (HTTP), `127.0.0.1:10921` (gRPC) | Serves long-term historical TSDB blocks from S3 with local index caching (`thanos-store-data` volume). |
 
 > **SELinux & Live-Reload Mount Design:** Every container config mount in `imageroot/systemd/user/*.service` mounts parent directories with lowercase shared SELinux labels (`:ro,z` or `:z`, never single-file mounts or exclusive `:Z`). Atomic `os.replace()` config updates immediately propagate into running containers on live reload without stale unlinked inodes or MCS category denials on Rocky Linux 9.
 

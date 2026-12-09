@@ -10,7 +10,7 @@
 
 1. Customer NethServer 8 clusters often sit behind NAT/CGNAT firewalls and use overlapping RFC1918 LAN subnets (e.g., `192.168.1.0/24`); therefore `central-monitoring-collector` requires **zero inbound WAN ports** and pushes all metrics (`POST /api/v1/write`) and logs (`POST /loki/api/v1/push`) outbound over HTTPS (`TCP/443`) authenticated by a tenant/collector bearer token.
 2. `central-monitoring-collector` runs 100% rootless under its own NS8 module user without touching or conflicting with NS8's built-in `ns8-metrics` module. Because it does not serve a public web application, it does **not** require a Traefik FQDN route; all administration happens inside the NS8 Cluster-Admin Cockpit UI (`collector/ui/`).
-3. **Grafana Alloy (`v1.4.2`)** provides built-in `prometheus.exporter.unix`, `prometheus.exporter.snmp` (v2c & v3), `loki.source.syslog` (UDP/TCP), `loki.source.journal`, and disk-backed Write-Ahead-Log (`prometheus.remote_write` WAL + `loki.write` WAL). For **Proxmox VE** targets in the customer LAN, a lightweight on-demand sidecar `prompve/prometheus-pve-exporter:3.4.5` (`127.0.0.1:9221` inside the collector pod) translates Proxmox API queries into Prometheus metrics scraped by Alloy.
+3. **Grafana Alloy (`v1.22.0`)** provides built-in `prometheus.exporter.unix`, `prometheus.exporter.snmp` (v2c & v3), `loki.source.syslog` (UDP/TCP), `loki.source.journal`, and disk-backed Write-Ahead-Log (`prometheus.remote_write` WAL + `loki.write` WAL). For **Proxmox VE** targets in the customer LAN, a lightweight on-demand sidecar `prompve/prometheus-pve-exporter:3.12.0` (`127.0.0.1:9221` inside the collector pod) translates Proxmox API queries into Prometheus metrics scraped by Alloy.
 
 ---
 
@@ -27,8 +27,8 @@ Implement the standalone, lightweight rootless NethServer 8 Software Center modu
 
 - **NS8 Backend Runtime:** Python 3 (`/usr/local/agent/pypkg/agent`), Bash, `systemd --user`, Rootless Podman (`--network=slirp4netns:allow_host_loopback=true`).
 - **Pinned Container Images (`org.nethserver.images` in `collector/Containerfile`):**
-  - `docker.io/grafana/alloy:v1.4.2` (`127.0.0.1:12345` inside pod for health/ready checks)
-  - `docker.io/prompve/prometheus-pve-exporter:3.4.5` (`127.0.0.1:9221` inside pod, enabled automatically when `>= 1` enabled `proxmox` target exists)
+  - `docker.io/grafana/alloy:v1.22.0` (`127.0.0.1:12345` inside pod for health/ready checks)
+  - `docker.io/prompve/prometheus-pve-exporter:3.12.0` (`127.0.0.1:9221` inside pod, enabled automatically when `>= 1` enabled `proxmox` target exists)
 - **Cockpit UI (`collector/ui/`):** Vue `^2.7.16`, `@vue/cli-service` (`^5.0.8`), `@nethserver/ns8-ui-lib`, `@carbon/vue`, `@carbon/icons-vue`, `vue-i18n` (`en` + `de`).
 - **Detected Local Host Runtimes (Windows):**
   - `Python 3.14.10` (`pytest 9.2.0`, `jsonschema 4.26.0`, `httpx 0.28.1`), `Node.js v26.13.1`, `npm 11.20.0`, `git 2.56.0.windows.4`, `docker.exe`.

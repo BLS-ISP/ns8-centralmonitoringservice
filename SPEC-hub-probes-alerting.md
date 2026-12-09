@@ -28,9 +28,9 @@ Equip `central-monitoring-hub` with full MSP monitoring & alerting parity to rep
 ## Tech Stack
 
 - **Probers & Alert Engine:**
-  - `quay.io/prometheus/blackbox-exporter:v0.25.0` (`127.0.0.1:9115`)
-  - `quay.io/prometheus/snmp-exporter:v0.26.0` (`127.0.0.1:9116`)
-  - `quay.io/prometheus/alertmanager:v0.27.0` (`127.0.0.1:9093`)
+  - `quay.io/prometheus/blackbox-exporter:v0.30.0` (`127.0.0.1:9115`)
+  - `quay.io/prometheus/snmp-exporter:v0.31.0` (`127.0.0.1:9116`)
+  - `quay.io/prometheus/alertmanager:v0.35.1` (`127.0.0.1:9093`)
   - Internal Push Relay (`hub-gateway` loopback listener `127.0.0.1:9097` for Ntfy/Gotify formatting)
 - **NS8 Backend Helpers:** Python 3 (`urllib.request` / `aiohttp` / stdlib `json`, NS8 `discover-smarthost` + `events/smarthost-changed/10reload_services`).
 - **Detected Local Host Runtimes (Windows):**
@@ -48,7 +48,7 @@ python -m pytest tests/hub_probes_alerting -v
 python -c "import json, jsonschema; [jsonschema.Draft7Validator.check_schema(json.load(open(f'shared/schemas/hub-{a}-{d}.json', encoding='utf-8'))) for a in ('list-targets','save-target','delete-target','get-alerting','configure-alerting','test-alert','list-silences','create-silence','delete-silence') for d in ('input','output')]; print('Probes & Alerting schemas valid')"
 
 # Optional container-based amtool config check when Docker daemon is active
-docker run --rm --entrypoint amtool -v "${PWD}/scratch:/cfg:ro" quay.io/prometheus/alertmanager:v0.27.0 check-config /cfg/alertmanager.yml
+docker run --rm --entrypoint amtool -v "${PWD}/scratch:/cfg:ro" quay.io/prometheus/alertmanager:v0.35.1 check-config /cfg/alertmanager.yml
 ```
 
 ---

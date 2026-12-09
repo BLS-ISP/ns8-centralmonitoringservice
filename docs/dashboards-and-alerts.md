@@ -12,7 +12,7 @@ Vollständiges technisches und operatives Nachschlagewerk für alle **6 Enterpri
 
 ## 1. Die 6 Enterprise-NOC-Grafana-11-Dashboards (`117` Panels)
 
-Alle 6 Dashboards liegen unter [`../shared/dashboards/`](../shared/dashboards/) im Format `schemaVersion: 39` (Grafana OSS `11.2.2`) vor und werden automatisch sowohl in der **MSP-Hauptorganisation (`Org 1`)** als auch mandantenisoliert in allen aktivierten **Kunden-Organisationen (`Org > 1`)** bereitgestellt.
+Alle 6 Dashboards liegen unter [`../shared/dashboards/`](../shared/dashboards/) im Format `schemaVersion: 39` (Grafana `13.4.0-distroless-slim`) vor und werden automatisch sowohl in der **MSP-Hauptorganisation (`Org 1`)** als auch mandantenisoliert in allen aktivierten **Kunden-Organisationen (`Org > 1`)** bereitgestellt.
 
 ### Übergreifende Navigation & Mandanten-Isolation
 

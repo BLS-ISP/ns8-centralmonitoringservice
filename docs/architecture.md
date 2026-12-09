@@ -22,18 +22,18 @@ Einzig der Port `8080` des `hub-gateway`-Containers wird über `127.0.0.1:${TCP_
 | Interner Pod-Port | Protokoll | Dienst / Container | Sichtbarkeit | Funktion & Sicherheitsgrenze |
 | :--- | :--- | :--- | :--- | :--- |
 | `127.0.0.1:8080` | HTTP | `hub-gateway` (`aiohttp`, `v1.1.0`) | Host-Loopback `127.0.0.1:${TCP_PORT}` -> NS8 Traefik (`HTTPS/443`) | Einziger öffentlicher Ingress: Token-Auth + Label-Stamping auf `/api/v1/write` & `/loki/api/v1/push`; gehärteter Reverse-Proxy auf Grafana (`:3000`); blockiert `/metrics/*`, `/api/alertmanager*`, `/api/ruler*`, `/api/v1/provisioning*` und mutierende `/api/datasources*`-Aufrufe mit `403 FORBIDDEN` |
-| `127.0.0.1:3000` | HTTP / WS | `grafana-oss` (`11.2.2`) | Nur Pod-intern | Multi-Org-UI: `Org 1` für MSP-Team (inkl. Multi-Principal AD/LDAP SSO + Provisioning-Reload), dedizierte Kunden-Orgs (`Viewer` & `Editor`, `[alerting]`/`[unified_alerting]` deaktiviert) |
-| `127.0.0.1:3100` | HTTP | `loki` (`3.1.1`, `auth_enabled: true`) | Nur Pod-intern | Multi-Tenant-Log-Speicher & LogQL-Engine; trennt Index & Chunks strikt anhand von `X-Scope-OrgID` |
+| `127.0.0.1:3000` | HTTP / WS | `grafana` (`13.4.0-distroless-slim`) | Nur Pod-intern | Multi-Org-UI: `Org 1` für MSP-Team (inkl. Multi-Principal AD/LDAP SSO + Provisioning-Reload), dedizierte Kunden-Orgs (`Viewer` & `Editor`, `[alerting]`/`[unified_alerting]` deaktiviert) |
+| `127.0.0.1:3100` | HTTP | `loki` (`3.7.11`, `auth_enabled: true`) | Nur Pod-intern | Multi-Tenant-Log-Speicher & LogQL-Engine; trennt Index & Chunks strikt anhand von `X-Scope-OrgID` |
 | `127.0.0.1:9096` | gRPC | `loki` | Nur Pod-intern | Interner Loki-gRPC-Endpunkt |
-| `127.0.0.1:9090` | HTTP | `prometheus` (`v2.54.1`) | Nur Pod-intern | Zeitreihen-TSDB, Remote-Write-Receiver (`--web.enable-remote-write-receiver`), Regel-Engine (6 Regelpakete / 81 Regeln) & `file_sd`-Scraper |
-| `127.0.0.1:9093` | HTTP | `alertmanager` (`v0.27.0`) | Nur Pod-intern | Deduplizierung, Gruppierung, Wartungsfenster (`/api/v2/silences`) & Multi-Channel-Versand (`--cluster.listen-address=""`) |
-| `127.0.0.1:9095` | HTTP | `prom-label-proxy` (`v0.11.0`) | Nur Pod-intern | PromQL-AST-Parser für Kunden-Orgs: erzwingt `{customer="<X-Scope-OrgID>"}` auf jedem Selektor |
+| `127.0.0.1:9090` | HTTP | `prometheus` (`v3.13.7`) | Nur Pod-intern | Zeitreihen-TSDB, Remote-Write-Receiver (`--web.enable-remote-write-receiver`), Regel-Engine (6 Regelpakete / 81 Regeln) & `file_sd`-Scraper |
+| `127.0.0.1:9093` | HTTP | `alertmanager` (`v0.35.1`) | Nur Pod-intern | Deduplizierung, Gruppierung, Wartungsfenster (`/api/v2/silences`) & Multi-Channel-Versand (`--cluster.listen-address=""`) |
+| `127.0.0.1:9095` | HTTP | `prom-label-proxy` (`v0.16.2`) | Nur Pod-intern | PromQL-AST-Parser für Kunden-Orgs: erzwingt `{customer="<X-Scope-OrgID>"}` auf jedem Selektor |
 | `127.0.0.1:9097` | HTTP | `hub-gateway` (Internes Loopback-Relay) | Nur Pod-intern (`127.0.0.1`) | 1) Push-Relay für Alertmanager-Webhooks nach **Ntfy** und **Gotify**; 2) `GET /metrics/ns8-node` liefert `state/textfile/ns8-hub-node.prom` für die lokale Hub-Knoten-Selbstüberwachung an Prometheus (`:9090`) aus |
-| `127.0.0.1:9115` | HTTP | `blackbox-exporter` (`v0.25.0`) | Nur Pod-intern | Aktive HTTP/HTTPS-, TLS-Zertifikats-, DNS- (`dns_tcp`/`dns_udp`), TCP- und unprivilegierte Datagram-ICMP-Prüfungen (8 Module) |
-| `127.0.0.1:9116` | HTTP | `snmp-exporter` (`v0.26.0`) | Nur Pod-intern | Zentrale SNMP-v2c/v3-Abfragen (`if_mib` inkl. `ifSpeed`/`ifHighSpeed`, `apcupsd`, `synology`, `qnap`, `mikrotik`, `fortigate`, `printer` RFC 3805, `generic`) |
-| `127.0.0.1:10902` | HTTP (`:10901` gRPC) | `thanos-query` (`v0.36.1`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Einheitlicher PromQL-Endpunkt über Echtzeit-Head-Daten (`thanos-sidecar`) und historische S3-Blöcke (`thanos-store`) |
-| `127.0.0.1:10912` | HTTP (`:10911` gRPC) | `thanos-sidecar` (`v0.36.1`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Liest Echtzeit-Serien aus Prometheus (`:9090`) und lädt abgeschlossene 2h-TSDB-Blöcke nach S3 hoch |
-| `127.0.0.1:10922` | HTTP (`:10921` gRPC) | `thanos-store` (`v0.36.1`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Beantwortet historische PromQL-Abfragen gegen S3-/MinIO-Langzeitblöcke mit lokalem Index-Cache (`thanos-store-data`) |
+| `127.0.0.1:9115` | HTTP | `blackbox-exporter` (`v0.30.0`) | Nur Pod-intern | Aktive HTTP/HTTPS-, TLS-Zertifikats-, DNS- (`dns_tcp`/`dns_udp`), TCP- und unprivilegierte Datagram-ICMP-Prüfungen (8 Module) |
+| `127.0.0.1:9116` | HTTP | `snmp-exporter` (`v0.31.0`) | Nur Pod-intern | Zentrale SNMP-v2c/v3-Abfragen (`if_mib` inkl. `ifSpeed`/`ifHighSpeed`, `apcupsd`, `synology`, `qnap`, `mikrotik`, `fortigate`, `printer` RFC 3805, `generic`) |
+| `127.0.0.1:10902` | HTTP (`:10901` gRPC) | `thanos-query` (`v0.42.5`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Einheitlicher PromQL-Endpunkt über Echtzeit-Head-Daten (`thanos-sidecar`) und historische S3-Blöcke (`thanos-store`) |
+| `127.0.0.1:10912` | HTTP (`:10911` gRPC) | `thanos-sidecar` (`v0.42.5`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Liest Echtzeit-Serien aus Prometheus (`:9090`) und lädt abgeschlossene 2h-TSDB-Blöcke nach S3 hoch |
+| `127.0.0.1:10922` | HTTP (`:10921` gRPC) | `thanos-store` (`v0.42.5`) | Nur Pod-intern (nur bei `storage_mode="s3"`) | Beantwortet historische PromQL-Abfragen gegen S3-/MinIO-Langzeitblöcke mit lokalem Index-Cache (`thanos-store-data`) |
 
 ### 1.2 Port-Map: `central-monitoring-collector` (`central-monitoring-collector-pod`)
 
@@ -41,8 +41,8 @@ Der Standort-Collector benötigt **keine Traefik-Route** und **keine eingehenden
 
 | Port | Protokoll | Dienst / Container | Sichtbarkeit | Funktion |
 | :--- | :--- | :--- | :--- | :--- |
-| `127.0.0.1:12345` | HTTP | `alloy` (`v1.4.2`) | Nur Pod-intern | Interner Readiness- & Hot-Reload-Endpunkt (`POST /-/reload`) über Verzeichnismount `/etc/alloy/conf/config.alloy`; niemals nach außen veröffentlicht |
-| `127.0.0.1:9221` | HTTP | `pve-exporter` (`3.4.5`) | Nur Pod-intern (aktiv ab >= 1 `proxmox`-Ziel) | Übersetzt Proxmox-VE-API-Abfragen im Kunden-LAN in Prometheus-Metriken für Alloy |
+| `127.0.0.1:12345` | HTTP | `alloy` (`v1.22.0`) | Nur Pod-intern | Interner Readiness- & Hot-Reload-Endpunkt (`POST /-/reload`) über Verzeichnismount `/etc/alloy/conf/config.alloy`; niemals nach außen veröffentlicht |
+| `127.0.0.1:9221` | HTTP | `pve-exporter` (`3.12.0`) | Nur Pod-intern (aktiv ab >= 1 `proxmox`-Ziel) | Übersetzt Proxmox-VE-API-Abfragen im Kunden-LAN in Prometheus-Metriken für Alloy |
 | `${SYSLOG_PORT}:5514` | UDP & TCP | `alloy` (`loki.source.syslog`) | Optional im Kunden-LAN (`enable_syslog_receiver=true`, Standard `5514`, Bereich `1024–65535`) | Empfängt RFC5424/RFC3164-Syslog geschlossener LAN-Appliances (Firewalls, Switches, USVs, NAS, Drucker) |
 
 ---
@@ -192,7 +192,7 @@ Drei voneinander unabhängige Barrieren schützen das Kundenportal:
 
 ### ADR-005: Grafana Alloy + On-Demand `pve-exporter` & Gehärtete OS-Installer
 - **Status:** Akzeptiert (2026-11-20, erweitert v1.1.0)
-- **Entscheidung:** Einheitlicher Einsatz von **Grafana Alloy `v1.4.2`** im NS8-Collector (mit bedarfsgesteuertem `pve-exporter`-Sidecar) sowie in den generierten Standalone-Bundles — unter Windows mit Authenticode-Prüfung, strikten `SYSTEM`/Admin-NTFS-ACLs vor dem Schreiben des Bearer-Tokens und automatischem SCM-Dienst-Recovery.
+- **Entscheidung:** Einheitlicher Einsatz von **Grafana Alloy `v1.22.0`** im NS8-Collector (mit bedarfsgesteuertem `pve-exporter`-Sidecar) sowie in den generierten Standalone-Bundles — unter Windows mit Authenticode-Prüfung, strikten `SYSTEM`/Admin-NTFS-ACLs vor dem Schreiben des Bearer-Tokens und automatischem SCM-Dienst-Recovery.
 
 ### ADR-006: Rootless Linux `cgroups v2` NS8-Pod/Modul-Telemetrie & Integrierte Hub-Selbstüberwachung
 - **Status:** Akzeptiert (2026-11-23, v1.1.0)
