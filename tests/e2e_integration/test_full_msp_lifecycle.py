@@ -2085,7 +2085,7 @@ async def test_09_phase2_cluster_ns8_harvesting_qnap_printer_and_repomd(
             icon_path = repomd_out / mod_id / icon_name
             assert icon_path.is_file()
             w, h = _verify_png_header_and_crc(icon_path.read_bytes())
-            assert (w, h) == (128, 128)
+            assert w >= 128 and h >= 128 and (w, h) == (256, 256)
 
     hub_images = by_id["central-monitoring-hub"]["versions"][0]["labels"]["org.nethserver.images"]
     assert "ghcr.io/msp-hosting/central-monitoring-hub-gateway:1.0.0" in hub_images
@@ -3835,6 +3835,157 @@ async def test_14_v110_cgroups_v2_pod_metrics_hub_self_monitoring_and_6_noc_dash
     prom_yml_off = (hub.config_dir / "prometheus" / "prometheus.yml").read_text(encoding="utf-8")
     assert "hub-ns8-node" not in prom_yml_off
     assert hub.read_meta()["systemctl_state"]["hub-ns8-metrics.timer"] == "inactive"
+
+
+@pytest.mark.asyncio
+async def test_15_v111_ns8_app_drawer_logos_ns8_apps_9of9_compliance_and_repomd(
+    tmp_path: Path,
+) -> None:
+    """Verify v1.1.1 NS8 App Drawer `img/*logo*.png`, `ns8-apps` 9/9 metadata, `About.vue`, `shortcuts.json`, and `generate-repomd.py`."""
+    standard_categories = {
+        "core",
+        "development",
+        "collaboration",
+        "system_administration",
+        "office",
+        "documentation",
+        "database",
+        "storage",
+        "monitoring",
+        "web",
+        "communication",
+        "security",
+        "multimedia",
+    }
+    required_langs = ("en", "de", "it", "fr", "es")
+
+    for mod_dir_name, mod_id in (
+        ("hub", "central-monitoring-hub"),
+        ("collector", "central-monitoring-collector"),
+    ):
+        ui_dir = REPO_ROOT / mod_dir_name / "ui"
+        pub_dir = ui_dir / "public"
+        src_dir = ui_dir / "src"
+        dist_dir = ui_dir / "dist"
+
+        # 1. NS8 App Drawer / App List logo locations + built `dist/img/*logo*.png`
+        pub_logo = pub_dir / "img" / "module_default_logo.png"
+        src_logo = src_dir / "assets" / "module_default_logo.png"
+        pub_icon = pub_dir / "module_default_icon.png"
+        for logo_file in (pub_logo, src_logo, pub_icon):
+            assert logo_file.is_file(), f"Missing logo file for {mod_id}: {logo_file}"
+            w, h = _verify_png_header_and_crc(logo_file.read_bytes())
+            assert w >= 128 and h >= 128 and w == h
+
+        dist_logos = list((dist_dir / "img").glob("*logo*.png"))
+        assert len(dist_logos) >= 1, (
+            f"{mod_dir_name}/ui/dist/img/*logo*.png missing for NethServer/ns8-core App Drawer!"
+        )
+        for dlogo in dist_logos:
+            dw, dh = _verify_png_header_and_crc(dlogo.read_bytes())
+            assert dw >= 128 and dh >= 128
+
+        # 2. `metadata.json` (`STANDARD_CATEGORIES`, >= 60-char EN, 5 languages) & `shortcuts.json`
+        meta = json.loads((pub_dir / "metadata.json").read_text(encoding="utf-8"))
+        assert meta["categories"] == ["monitoring", "system_administration"]
+        assert set(meta["categories"]).issubset(standard_categories)
+        for lang in required_langs:
+            val = meta["description"].get(lang, "")
+            assert isinstance(val, str) and val.strip(), f"{mod_id} missing '{lang}' description"
+        assert len(meta["description"]["en"].strip()) >= 60
+        for doc_url_key in ("documentation_url", "bug_url", "code_url", "relnotes_url", "terms_url"):
+            assert meta["docs"].get(doc_url_key, "").startswith("https://")
+
+        for sc_file in (pub_dir / "shortcuts.json", dist_dir / "shortcuts.json"):
+            assert sc_file.is_file(), f"Missing shortcuts.json: {sc_file}"
+            assert isinstance(json.loads(sc_file.read_text(encoding="utf-8")), list)
+
+        # 3. `About.vue` imports `module_default_logo.png`, uses `PageTitleService`, and exposes `relnotes_url` & `terms_url`
+        about_vue = (src_dir / "views" / "About.vue").read_text(encoding="utf-8")
+        for req_tok in (
+            "module_default_logo.png",
+            "PageTitleService",
+            "pageTitle()",
+            "list-installed-modules",
+            "relnotes_url",
+            "terms_url",
+            "mailto:",
+        ):
+            assert req_tok in about_vue, f"{mod_dir_name}/ui/src/views/About.vue missing {req_tok}"
+
+    # 4. `collector/Containerfile` has no empty `org.nethserver.flags=""` / `org.nethserver.volumes=""`
+    collector_cf = (REPO_ROOT / "collector" / "Containerfile").read_text(encoding="utf-8")
+    assert 'org.nethserver.flags=""' not in collector_cf
+    assert 'org.nethserver.volumes=""' not in collector_cf
+    assert 'org.nethserver.rootfull="0"' in collector_cf
+
+    # 5. `scripts/generate-repomd.py` produces `system_administration`, 5-language descriptions,
+    #    `logo.png`, and screenshots (`<mod_id>/screenshots/*.png` + `screenshots` list)!
+    staged_root = tmp_path / "staged_repo_root"
+    for mod_dir_name in ("hub", "collector"):
+        dst_mod = staged_root / mod_dir_name
+        (dst_mod / "ui" / "public" / "img").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / mod_dir_name / "Containerfile", dst_mod / "Containerfile")
+        shutil.copy2(
+            REPO_ROOT / mod_dir_name / "ui" / "public" / "metadata.json",
+            dst_mod / "ui" / "public" / "metadata.json",
+        )
+        shutil.copy2(
+            REPO_ROOT / mod_dir_name / "ui" / "public" / "img" / "module_default_logo.png",
+            dst_mod / "ui" / "public" / "img" / "module_default_logo.png",
+        )
+
+        real_shots_dir = REPO_ROOT / "docs" / "screenshots" / mod_dir_name
+        dst_shots_dir = staged_root / "docs" / "screenshots" / mod_dir_name
+        dst_shots_dir.mkdir(parents=True, exist_ok=True)
+        real_pngs = sorted(real_shots_dir.glob("*.png")) if real_shots_dir.is_dir() else []
+        if real_pngs:
+            for sp in real_pngs:
+                shutil.copy2(sp, dst_shots_dir / sp.name)
+        else:
+            shutil.copy2(
+                REPO_ROOT / mod_dir_name / "ui" / "public" / "img" / "module_default_logo.png",
+                dst_shots_dir / f"01-{mod_dir_name}-overview.png",
+            )
+
+    repomd_v111_out = tmp_path / "repomd_v111_out"
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        str(REPO_ROOT / "scripts" / "generate-repomd.py"),
+        "--root",
+        str(staged_root),
+        "--org",
+        "bls-isp",
+        "--strict-assets",
+        "--output-dir",
+        str(repomd_v111_out),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    out_b, err_b = await proc.communicate()
+    assert proc.returncode == 0, f"generate-repomd.py failed: {out_b.decode()} / {err_b.decode()}"
+
+    repodata = json.loads((repomd_v111_out / "repodata.json").read_text(encoding="utf-8"))
+    by_id = {entry["id"]: entry for entry in repodata}
+    assert set(by_id.keys()) == {"central-monitoring-hub", "central-monitoring-collector"}
+
+    for mod_id in ("central-monitoring-hub", "central-monitoring-collector"):
+        entry = by_id[mod_id]
+        assert entry["categories"] == ["monitoring", "system_administration"]
+        for lang in required_langs:
+            assert isinstance(entry["description"].get(lang), str) and entry["description"][lang].strip()
+        assert len(entry["description"]["en"].strip()) >= 60
+        assert entry["logo"] == f"{mod_id}/logo.png"
+        lw, lh = _verify_png_header_and_crc((repomd_v111_out / mod_id / "logo.png").read_bytes())
+        assert lw >= 128 and lh >= 128
+        assert isinstance(entry["screenshots"], list) and len(entry["screenshots"]) >= 1
+        for shot_rel in entry["screenshots"]:
+            assert shot_rel.startswith(f"{mod_id}/screenshots/")
+            shot_file = repomd_v111_out / shot_rel
+            assert shot_file.is_file(), f"Missing copied screenshot {shot_file}"
+            _verify_png_header_and_crc(shot_file.read_bytes())
+        assert entry["versions"][0]["tag"] == "1.1.1"
+
 
 
 

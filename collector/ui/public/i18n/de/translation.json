@@ -204,12 +204,22 @@
     "description": "Rootless NethServer-8-Standortkollektor auf Basis von Grafana Alloy v1.4.2 und Proxmox VE Exporter für mandantenfähiges MSP-Monitoring.",
     "architecture_title": "Architekturmerkmale",
     "feature_zero_wan": "Ausgehender HTTPS-Push (TCP/443) — keinerlei eingehende Firewall-Portfreigaben beim Kunden nötig.",
-    "feature_local_ns8": "Automatische Überwachung des lokalen NethServer-8-Knotens, mdadm-RAID, Restic-Backups, Container und Systemd.",
-    "feature_lan_discovery": "Agentenlose LAN-Abfrage für Proxmox VE, SNMP v2c/v3 (Netzwerk/USV/NAS), Windows-/Linux-Server und Syslog.",
+    "feature_local_ns8": "Automatische Überwachung des lokalen NethServer-8-Knotens, mdadm-RAID, cgroups-v2-Pods, Restic-Backups, Container und Systemd.",
+    "feature_lan_discovery": "Agentenlose LAN-Abfrage für Proxmox VE, SNMP v2c/v3 (Netzwerk/USV/NAS/Drucker), Windows-/Linux-Server und Syslog.",
     "feature_wal_resilience": "Lokaler Write-Ahead-Log-Puffer überbrückt WAN-Ausfälle ohne Datenverlust.",
+    "instance": "Instanz",
     "version": "Version",
-    "license": "Lizenz",
+    "categories": "Kategorien",
+    "oci_image": "OCI-Image",
+    "authors": "Autoren",
     "documentation": "Dokumentation",
-    "source_code": "Quellcode-Repository"
+    "source_code": "Quellcode-Repository",
+    "report_bug": "Fehler melden",
+    "release_notes": "Versionshinweise",
+    "license": "Lizenz"
+  },
+  "categories": {
+    "monitoring": "Monitoring",
+    "system_administration": "Systemadministration"
   }
 }

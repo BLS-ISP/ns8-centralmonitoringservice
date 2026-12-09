@@ -2,10 +2,16 @@
   "id": "central-monitoring-collector",
   "name": "Central Monitoring Collector",
   "description": {
-    "en": "Lightweight rootless Grafana Alloy telemetry & log collector pushing NS8 and LAN infrastructure metrics to Central Monitoring Hub over HTTPS.",
-    "de": "Leichtgewichtiger Rootless-Grafana-Alloy-Kollektor zum sicheren HTTPS-Push von NS8- und LAN-Infrastruktur-Metriken & Logs an den Central Monitoring Hub."
+    "en": "Lightweight rootless Grafana Alloy telemetry and log collector pushing NethServer 8 (cgroups v2 pods, Restic backups) and customer LAN metrics (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) to Central Monitoring Hub over HTTPS.",
+    "de": "Leichtgewichtiger Rootless-Grafana-Alloy-Standortkollektor zum sicheren ausgehenden HTTPS-Push von NethServer-8- (cgroups-v2-Pods, Restic-Backups) und Kunden-LAN-Metriken (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) an den Central Monitoring Hub.",
+    "it": "Collettore leggero rootless basato su Grafana Alloy per l'invio sicuro via HTTPS di metriche e log di NethServer 8 (pod cgroups v2, backup Restic) e dell'infrastruttura LAN (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) a Central Monitoring Hub.",
+    "fr": "Collecteur léger sans privilèges root basé sur Grafana Alloy transmettant en HTTPS les métriques et journaux de NethServer 8 (pods cgroups v2, sauvegardes Restic) et du réseau local client (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) vers Central Monitoring Hub.",
+    "es": "Colector ligero sin privilegios root basado en Grafana Alloy para enviar de forma segura por HTTPS métricas y registros de NethServer 8 (pods cgroups v2, copias Restic) y de la red LAN del cliente (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) a Central Monitoring Hub."
   },
-  "categories": ["monitoring", "administration"],
+  "categories": [
+    "monitoring",
+    "system_administration"
+  ],
   "authors": [
     {
       "name": "BLS-ISP",
@@ -20,6 +26,6 @@
     "relnotes_url": "https://github.com/BLS-ISP/ns8-centralmonitoringservice/releases"
   },
   "source": "ghcr.io/bls-isp/central-monitoring-collector",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "GPL-3.0-or-later"
 }

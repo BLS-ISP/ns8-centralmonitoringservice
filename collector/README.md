@@ -1,6 +1,6 @@
 # Central Monitoring Collector (`central-monitoring-collector`)
 
-Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.1.0`).
+Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.1.1`).
 
 Central Monitoring Collector is a lightweight, rootless site telemetry and log shipper installed on customer NethServer 8 clusters (`min-core >= 3.0.0`, Rocky Linux 9 and Debian 12). It harvests local NS8 host metrics, Restic backup states, rootless/rootful NS8 pod & container `cgroups v2` resource usage, systemd journal logs, and customer LAN infrastructure (Proxmox VE, Windows Server, Linux, SNMP v2c/v3 appliances, custom exporters, and LAN Syslog), delivering all telemetry outbound over TLS (`HTTPS :443`) to **Central Monitoring Hub** with local disk-backed Write-Ahead Log (WAL) buffering.
 
@@ -107,7 +107,7 @@ Running as the unprivileged module user, `bin/collect-ns8-metrics` (`collector_l
 
 - **Persisted Configuration (`state/environment`):** `CONFIGURED`, `HUB_URL`, `CUSTOMER`, `SITE`, `COLLECTOR_ID`, `COLLECT_LOCAL_NS8`, `ENABLE_SYSLOG_RECEIVER`, `SYSLOG_PORT`, `WAL_MAX_DISK_MB`, `TLS_SKIP_VERIFY`, `PODMAN_SYSLOG_ARGS`.
 - **`0600` Secret Artifacts:** `state/secrets.env` (`HUB_AUTH_TOKEN`), `state/secrets/hub.token` (`bearer_token_file` read by Alloy — never passed on the container command line), `state/secrets/snmp-auths.yml`, `state/pve-conf/pve.yml`, and `state/local-targets.json`.
-- **Restic Backup (`etc/state-include.conf`):** Backs up `state/environment`, `state/secrets.env`, and `state/local-targets.json` (`org.nethserver.volumes=""`), intentionally excluding the transient multi-GiB `state/alloy-wal` buffer directory.
+- **Restic Backup (`etc/state-include.conf`):** Backs up `state/environment`, `state/secrets.env`, and `state/local-targets.json` (no named Podman volumes required), intentionally excluding the transient multi-GiB `state/alloy-wal` buffer directory.
 
 ---
 
@@ -121,12 +121,12 @@ npm --prefix collector/ui ci
 npm --prefix collector/ui run build
 
 # 2. Build the rootless NS8 Collector module OCI image
-REPO_OWNER=bls-isp IMAGE_TAG=1.1.0 bash collector/build-images.sh
+REPO_OWNER=bls-isp IMAGE_TAG=1.1.1 bash collector/build-images.sh
 
 # 3. Run the Collector unit, security, Python 3.9 AST & UI compliance suite
 python3 -B -m pytest tests/site_collector -v
 python3 -B scripts/validate-monorepo.py --strict
 
 # 4. Run live NS8 Robot Framework integration tests against an NS8 leader node
-bash collector/test-module.sh <NS8_LEADER_FQDN_OR_IP> ghcr.io/bls-isp/central-monitoring-collector:1.1.0 ~/.ssh/id_rsa
+bash collector/test-module.sh <NS8_LEADER_FQDN_OR_IP> ghcr.io/bls-isp/central-monitoring-collector:1.1.1 ~/.ssh/id_rsa
 ```

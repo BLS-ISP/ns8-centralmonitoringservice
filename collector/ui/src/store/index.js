@@ -5,6 +5,7 @@ Vue.use(Vuex);
 
 export default new Vuex.Store({
   state: {
+    appName: "Central Monitoring Collector",
     instanceName: "",
     instanceLabel: "",
     core: null,

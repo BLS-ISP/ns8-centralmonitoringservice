@@ -60,10 +60,12 @@ jobs:
           npm --prefix hub/ui audit --omit=dev --audit-level=high
           npm --prefix collector/ui audit --omit=dev --audit-level=high
 
-      - name: Verify built Cockpit UI bundles exist
+      - name: Verify built Cockpit UI bundles & NS8 App List logos exist
         run: |
           test -f hub/ui/dist/index.html
+          test -n "$(find hub/ui/dist/img -maxdepth 1 -name '*logo*.png' 2>/dev/null)"
           test -f collector/ui/dist/index.html
+          test -n "$(find collector/ui/dist/img -maxdepth 1 -name '*logo*.png' 2>/dev/null)"
 
       - name: Run Cockpit UI unit checks (if defined)
         run: |

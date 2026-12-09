@@ -3,9 +3,12 @@
   "upstream_name": "Prometheus, Loki, Alertmanager & Grafana",
   "description": {
     "en": "Multi-tenant MSP monitoring, logging, alerting, and Grafana portal hub for NethServer 8, Linux, Windows, Proxmox VE, Web/SSL, and SNMP infrastructure.",
-    "de": "Mandantenfähiger MSP-Monitoring-, Logging-, Alerting- und Grafana-Portal-Hub für NethServer 8, Linux, Windows, Proxmox VE, Web/SSL und SNMP-Infrastrukturen."
+    "de": "Mandantenfähiger MSP-Monitoring-, Logging-, Alerting- und Grafana-Portal-Hub für NethServer 8, Linux, Windows, Proxmox VE, Web/SSL und SNMP-Infrastrukturen.",
+    "it": "Hub centralizzato MSP multi-tenant di monitoraggio, logging, alerting e portale Grafana per infrastrutture NethServer 8, Linux, Windows, Proxmox VE, Web/SSL e SNMP.",
+    "fr": "Hub central MSP multi-locataire de supervision, journalisation, alertes et portail Grafana pour infrastructures NethServer 8, Linux, Windows, Proxmox VE, Web/SSL et SNMP.",
+    "es": "Hub central MSP multiinquilino de monitorización, registros, alertas y portal Grafana para infraestructuras NethServer 8, Linux, Windows, Proxmox VE, Web/SSL y SNMP."
   },
-  "categories": ["monitoring", "administration"],
+  "categories": ["monitoring", "system_administration"],
   "authors": [
     {
       "name": "BLS-ISP",

@@ -741,51 +741,101 @@ def test_vue_config_and_production_dist_bundle_exists() -> None:
     assert len(js_chunks) >= 1
 
 
+NS8_STANDARD_CATEGORIES = frozenset(
+    {
+        "core",
+        "development",
+        "collaboration",
+        "system_administration",
+        "office",
+        "documentation",
+        "database",
+        "storage",
+        "monitoring",
+        "web",
+        "communication",
+        "security",
+        "multimedia",
+    }
+)
+NS8_REQUIRED_DESCRIPTION_LANGS = ("en", "de", "it", "fr", "es")
+
+
 def test_software_center_metadata_and_png_icon() -> None:
-    """Validate NS8 Software Center metadata.json and 128x128 RGBA PNG icon in public/ and dist/."""
+    """Validate v1.1.1 NS8 Software Center metadata.json, shortcuts.json, About.vue, and 256x256 RGBA logos."""
     meta_path = HUB_UI_ROOT / "public" / "metadata.json"
     assert meta_path.is_file()
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     assert meta["name"] == "Central Monitoring Hub"
-    assert isinstance(meta["description"]["en"], str) and meta["description"]["en"].strip()
-    assert isinstance(meta["description"]["de"], str) and meta["description"]["de"].strip()
-    assert meta["categories"] == ["monitoring", "administration"]
+    for lang in NS8_REQUIRED_DESCRIPTION_LANGS:
+        assert isinstance(meta["description"].get(lang), str) and meta["description"][lang].strip(), (
+            f"Missing or empty '{lang}' description in hub/ui/public/metadata.json"
+        )
+    assert len(meta["description"]["en"].strip()) >= 60
+    assert meta["categories"] == ["monitoring", "system_administration"]
+    assert set(meta["categories"]).issubset(NS8_STANDARD_CATEGORIES)
     assert isinstance(meta["authors"], list) and len(meta["authors"]) >= 1
-    assert "documentation_url" in meta["docs"]
-    assert "bug_url" in meta["docs"]
-    assert "code_url" in meta["docs"]
+    for doc_key in ("documentation_url", "bug_url", "code_url", "terms_url", "relnotes_url"):
+        assert doc_key in meta["docs"] and meta["docs"][doc_key].startswith("https://")
     assert meta["source"].startswith("ghcr.io/")
 
-    icon_path = HUB_UI_ROOT / "public" / "module_default_icon.png"
-    assert icon_path.is_file()
-    png = icon_path.read_bytes()
-    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    shortcuts_path = HUB_UI_ROOT / "public" / "shortcuts.json"
+    assert shortcuts_path.is_file()
+    assert isinstance(json.loads(shortcuts_path.read_text(encoding="utf-8")), list)
 
-    offset = 8
-    chunks: list[tuple[bytes, bytes]] = []
-    while offset < len(png):
-        length = struct.unpack(">I", png[offset : offset + 4])[0]
-        chunk_type = png[offset + 4 : offset + 8]
-        chunk_data = png[offset + 8 : offset + 8 + length]
-        expected_crc = struct.unpack(">I", png[offset + 8 + length : offset + 12 + length])[0]
-        actual_crc = zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF
-        assert actual_crc == expected_crc, f"Invalid PNG CRC on chunk {chunk_type!r}"
-        chunks.append((chunk_type, chunk_data))
-        offset += 12 + length
+    about_src = (HUB_SRC_ROOT / "views" / "About.vue").read_text(encoding="utf-8")
+    for about_token in (
+        'require("@/assets/module_default_logo.png")',
+        "PageTitleService",
+        "pageTitle()",
+        "list-installed-modules",
+        "relnotes_url",
+        "terms_url",
+        "mailto:",
+    ):
+        assert about_token in about_src, f"hub/ui/src/views/About.vue missing {about_token}"
 
-    assert offset == len(png)
-    assert chunks[0][0] == b"IHDR"
-    assert chunks[-1][0] == b"IEND"
-    width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
-    assert (width, height, bit_depth, color_type, comp, filt, interlace) == (128, 128, 8, 6, 0, 0, 0)
+    logo_paths = (
+        HUB_UI_ROOT / "public" / "module_default_icon.png",
+        HUB_UI_ROOT / "public" / "img" / "module_default_logo.png",
+        HUB_SRC_ROOT / "assets" / "module_default_logo.png",
+    )
+    ref_png = logo_paths[0].read_bytes()
+    for icon_path in logo_paths:
+        assert icon_path.is_file(), f"Missing {icon_path}"
+        png = icon_path.read_bytes()
+        assert png == ref_png
+        assert png.startswith(b"\x89PNG\r\n\x1a\n")
 
-    idat_bytes = b"".join(data for ctype, data in chunks if ctype == b"IDAT")
-    raw_scanlines = zlib.decompress(idat_bytes)
-    assert len(raw_scanlines) == 128 * (1 + 128 * 4)
+        offset = 8
+        chunks: list[tuple[bytes, bytes]] = []
+        while offset < len(png):
+            length = struct.unpack(">I", png[offset : offset + 4])[0]
+            chunk_type = png[offset + 4 : offset + 8]
+            chunk_data = png[offset + 8 : offset + 8 + length]
+            expected_crc = struct.unpack(">I", png[offset + 8 + length : offset + 12 + length])[0]
+            actual_crc = zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF
+            assert actual_crc == expected_crc, f"Invalid PNG CRC on chunk {chunk_type!r}"
+            chunks.append((chunk_type, chunk_data))
+            offset += 12 + length
+
+        assert offset == len(png)
+        assert chunks[0][0] == b"IHDR"
+        assert chunks[-1][0] == b"IEND"
+        width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", chunks[0][1])
+        assert width >= 128 and height >= 128 and width == height == 256
+        assert (bit_depth, color_type, comp, filt, interlace) == (8, 6, 0, 0, 0)
+
+        idat_bytes = b"".join(data for ctype, data in chunks if ctype == b"IDAT")
+        raw_scanlines = zlib.decompress(idat_bytes)
+        assert len(raw_scanlines) == height * (1 + width * 4)
 
     dist_dir = HUB_UI_ROOT / "dist"
     assert (dist_dir / "metadata.json").read_bytes() == meta_path.read_bytes()
-    assert (dist_dir / "module_default_icon.png").read_bytes() == png
+    assert (dist_dir / "shortcuts.json").read_bytes() == shortcuts_path.read_bytes()
+    assert (dist_dir / "module_default_icon.png").read_bytes() == ref_png
+    dist_logos = list((dist_dir / "img").glob("*logo*.png"))
+    assert len(dist_logos) >= 1, "hub/ui/dist/img/*logo*.png missing for NS8 App Drawer!"
 
 
 def test_extended_snmp_qnap_printer_and_roles_in_ui() -> None:
@@ -851,8 +901,8 @@ def test_v104_settings_ldap_multiselect_groups_users_and_tester() -> None:
     """Verify v1.0.4 AD/LDAP live group+user discovery, NsMultiSelect pickers, and interactive user tester."""
     pkg_data = json.loads((HUB_UI_ROOT / "package.json").read_text(encoding="utf-8"))
     cfg_data = json.loads((HUB_UI_ROOT / "public" / "config.json").read_text(encoding="utf-8"))
-    assert pkg_data["version"] == "1.1.0"
-    assert cfg_data["version"] == "1.1.0"
+    assert pkg_data["version"] == "1.1.1"
+    assert cfg_data["version"] == "1.1.1"
 
     settings_src = (HUB_SRC_ROOT / "views" / "Settings.vue").read_text(encoding="utf-8")
     for token in (

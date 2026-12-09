@@ -1,0 +1,124 @@
+name: Create GitHub Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Existing Git tag for which to create or update the GitHub Release (e.g. 1.1.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-github-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-release:
+    name: Create or Update GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish formal GitHub Release with GHCR & NS8 Software Center links
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const rawInput = (context.payload.inputs && context.payload.inputs.tag_name) || "";
+            const tagName = (rawInput.trim() || context.ref.replace(/^refs\/tags\//, "")).trim();
+            if (!/^v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(tagName)) {
+              core.setFailed(`Tag '${tagName}' is not a valid semantic version tag.`);
+              return;
+            }
+
+            const cleanVer = tagName.replace(/^v/, "");
+            const isPrerelease = cleanVer.includes("-");
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const ghcrOwner = owner.toLowerCase();
+
+            let generatedNotes = "";
+            try {
+              const notesResp = await github.rest.repos.generateReleaseNotes({
+                owner,
+                repo,
+                tag_name: tagName,
+              });
+              generatedNotes = (notesResp.data && notesResp.data.body) ? notesResp.data.body.trim() : "";
+            } catch (err) {
+              core.info(`generateReleaseNotes fallback: ${err.message}`);
+            }
+
+            const bodyLines = [
+              `## NS8 Central Monitoring Service \`v${cleanVer}\``,
+              "",
+              "Multi-tenant MSP monitoring, logging, alerting, and Grafana 11 NOC portal for **NethServer 8**, Proxmox VE, Windows, Linux, Web/SSL, and SNMP infrastructure.",
+              "",
+              "### OCI Container Images (GHCR)",
+              `- **Central Monitoring Hub:** \`ghcr.io/${ghcrOwner}/central-monitoring-hub:${cleanVer}\``,
+              `- **Hub Auth & Tenancy Gateway:** \`ghcr.io/${ghcrOwner}/central-monitoring-hub-gateway:${cleanVer}\``,
+              `- **Central Monitoring Collector:** \`ghcr.io/${ghcrOwner}/central-monitoring-collector:${cleanVer}\``,
+              "",
+              "### Installation via NethServer 8 Software Center",
+              "Add the **BLS-ISP** repository under **Settings -> Software repositories -> Add repository**:",
+              "- **Name:** `bls-isp`",
+              "- **URL:** `https://raw.githubusercontent.com/BLS-ISP/ns8-nethforge/repomd/ns8/updates/`",
+              "",
+              "### Direct CLI Installation (`add-module`)",
+              "```bash",
+              `add-module ghcr.io/${ghcrOwner}/central-monitoring-hub:${cleanVer} 1`,
+              `add-module ghcr.io/${ghcrOwner}/central-monitoring-collector:${cleanVer} 1`,
+              "```",
+            ];
+
+            if (generatedNotes) {
+              bodyLines.push("", "### Changes", generatedNotes);
+            }
+
+            const releaseName = `NS8 Central Monitoring Service v${cleanVer}`;
+            const releaseBody = bodyLines.join("\n") + "\n";
+
+            let existingRelease = null;
+            try {
+              const resp = await github.rest.repos.getReleaseByTag({
+                owner,
+                repo,
+                tag: tagName,
+              });
+              existingRelease = resp.data;
+            } catch (err) {
+              if (err.status !== 404) {
+                throw err;
+              }
+            }
+
+            if (existingRelease) {
+              const updated = await github.rest.repos.updateRelease({
+                owner,
+                repo,
+                release_id: existingRelease.id,
+                tag_name: tagName,
+                name: releaseName,
+                body: releaseBody,
+                draft: false,
+                prerelease: isPrerelease,
+              });
+              core.info(`Updated GitHub Release ${tagName}: ${updated.data.html_url}`);
+            } else {
+              const created = await github.rest.repos.createRelease({
+                owner,
+                repo,
+                tag_name: tagName,
+                name: releaseName,
+                body: releaseBody,
+                draft: false,
+                prerelease: isPrerelease,
+                make_latest: isPrerelease ? "false" : "true",
+              });
+              core.info(`Created GitHub Release ${tagName}: ${created.data.html_url}`);
+            }

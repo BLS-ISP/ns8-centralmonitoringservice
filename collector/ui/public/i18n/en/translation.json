@@ -204,12 +204,22 @@
     "description": "Rootless NethServer 8 site collector built on Grafana Alloy v1.4.2 and Proxmox VE Exporter for secure multi-tenant MSP monitoring.",
     "architecture_title": "Key Capabilities",
     "feature_zero_wan": "Outbound HTTPS push (TCP/443) — zero inbound firewall port-forwards required at customer sites.",
-    "feature_local_ns8": "Zero-touch local NethServer 8 host, mdadm RAID, Restic backup, container, and systemd monitoring.",
-    "feature_lan_discovery": "Agentless LAN scraping for Proxmox VE, SNMP v2c/v3 network/UPS/NAS hardware, Windows/Linux servers, and Syslog.",
+    "feature_local_ns8": "Zero-touch local NethServer 8 host, mdadm RAID, cgroups v2 pods, Restic backup, container, and systemd monitoring.",
+    "feature_lan_discovery": "Agentless LAN scraping for Proxmox VE, SNMP v2c/v3 network/UPS/NAS/printer hardware, Windows/Linux servers, and Syslog.",
     "feature_wal_resilience": "Local Write-Ahead-Log buffering survives internet outages without losing telemetry.",
+    "instance": "Instance",
     "version": "Version",
-    "license": "License",
+    "categories": "Categories",
+    "oci_image": "OCI Image",
+    "authors": "Authors",
     "documentation": "Documentation",
-    "source_code": "Source Repository"
+    "source_code": "Source Repository",
+    "report_bug": "Report an Issue",
+    "release_notes": "Release Notes",
+    "license": "License"
+  },
+  "categories": {
+    "monitoring": "Monitoring",
+    "system_administration": "System Administration"
   }
 }

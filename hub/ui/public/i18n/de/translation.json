@@ -606,12 +606,16 @@
     "title": "Über",
     "module_details": "Modulinformationen",
     "instance": "Modulinstanz",
+    "version": "Installierte Version",
+    "upstream_name": "Upstream-Technologie-Stack",
     "oci_source": "OCI-Container-Image",
     "categories": "Kategorien",
     "authors": "Verantwortliche",
     "resources": "Dokumentation & Support",
     "documentation": "Administrations- & Architekturdokumentation",
     "source_code": "Quellcode-Repository",
-    "report_issue": "Problem melden"
+    "report_issue": "Problem melden",
+    "release_notes": "Versionshinweise & Changelog",
+    "license": "Lizenz & Nutzungsbedingungen"
   }
 }

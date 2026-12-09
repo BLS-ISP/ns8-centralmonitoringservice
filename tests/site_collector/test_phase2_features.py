@@ -296,35 +296,83 @@ def test_qnap_and_printer_snmp_profiles_and_snmp_printer_role(
 
 def test_software_center_metadata_png_icon_containerfile_and_robot_suite() -> None:
     ui_pub = COLLECTOR_ROOT / "ui" / "public"
+    ui_src = COLLECTOR_ROOT / "ui" / "src"
     ui_dist = COLLECTOR_ROOT / "ui" / "dist"
+    standard_categories = {
+        "core",
+        "development",
+        "collaboration",
+        "system_administration",
+        "office",
+        "documentation",
+        "database",
+        "storage",
+        "monitoring",
+        "web",
+        "communication",
+        "security",
+        "multimedia",
+    }
 
-    # 1. metadata.json in public/ and dist/
+    # 1. metadata.json + shortcuts.json in public/ and dist/
     for meta_path in (ui_pub / "metadata.json", ui_dist / "metadata.json"):
         assert meta_path.is_file(), f"Missing {meta_path}"
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         assert meta.get("name") == "Central Monitoring Collector"
-        assert meta.get("description", {}).get("en")
-        assert meta.get("description", {}).get("de")
-        assert "monitoring" in meta.get("categories", [])
-        assert meta.get("docs", {}).get("documentation_url")
+        desc = meta.get("description", {})
+        for lang in ("en", "de", "it", "fr", "es"):
+            assert isinstance(desc.get(lang), str) and desc[lang].strip(), f"Missing {lang} description"
+        assert len(desc["en"].strip()) >= 60
+        assert meta.get("categories") == ["monitoring", "system_administration"]
+        assert set(meta["categories"]).issubset(standard_categories)
+        for doc_key in ("documentation_url", "bug_url", "code_url", "terms_url", "relnotes_url"):
+            assert meta.get("docs", {}).get(doc_key, "").startswith("https://")
 
-    # 2. Valid 128x128 8-bit RGBA PNG icon in public/ and dist/
-    for icon_path in (ui_pub / "module_default_icon.png", ui_dist / "module_default_icon.png"):
+    for sc_path in (ui_pub / "shortcuts.json", ui_dist / "shortcuts.json"):
+        assert sc_path.is_file(), f"Missing {sc_path}"
+        assert isinstance(json.loads(sc_path.read_text(encoding="utf-8")), list)
+
+    about_src = (ui_src / "views" / "About.vue").read_text(encoding="utf-8")
+    for about_token in (
+        'require("@/assets/module_default_logo.png")',
+        "PageTitleService",
+        "pageTitle()",
+        "list-installed-modules",
+        "relnotes_url",
+        "terms_url",
+        "mailto:",
+    ):
+        assert about_token in about_src, f"collector/ui/src/views/About.vue missing {about_token}"
+
+    # 2. Valid >=128x128 (256x256) 8-bit RGBA PNG logos across public/img, src/assets, public/, and dist/img/
+    logo_paths = (
+        ui_pub / "module_default_icon.png",
+        ui_pub / "img" / "module_default_logo.png",
+        ui_src / "assets" / "module_default_logo.png",
+        ui_dist / "module_default_icon.png",
+    )
+    ref_raw = logo_paths[0].read_bytes()
+    for icon_path in logo_paths:
         assert icon_path.is_file(), f"Missing {icon_path}"
         raw = icon_path.read_bytes()
+        assert raw == ref_raw
         assert raw[:8] == b"\x89PNG\r\n\x1a\n"
         ihdr_len = struct.unpack(">I", raw[8:12])[0]
         assert ihdr_len == 13
         assert raw[12:16] == b"IHDR"
         width, height, bit_depth, color_type = struct.unpack(">IIBB", raw[16:26])
-        assert (width, height) == (128, 128)
+        assert width >= 128 and height >= 128 and (width, height) == (256, 256)
         assert (bit_depth, color_type) == (8, 6)  # 8-bit RGBA
         assert b"IDAT" in raw
         assert raw[-8:-4] == b"IEND"
+    assert len(list((ui_dist / "img").glob("*logo*.png"))) >= 1
 
-    # 3. Containerfile cluster:accountconsumer auth & build-images.sh REPO_OWNER support
+    # 3. Containerfile cluster:accountconsumer auth, clean labels & build-images.sh REPO_OWNER support
     cf_text = (COLLECTOR_ROOT / "Containerfile").read_text(encoding="utf-8")
     assert 'org.nethserver.authorizations="node:fwadm cluster:accountconsumer"' in cf_text
+    assert 'org.nethserver.rootfull="0"' in cf_text
+    assert 'org.nethserver.flags=""' not in cf_text
+    assert 'org.nethserver.volumes=""' not in cf_text
     assert "COPY tests" not in cf_text
 
     build_sh = (COLLECTOR_ROOT / "build-images.sh").read_text(encoding="utf-8")

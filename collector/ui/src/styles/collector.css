@@ -241,6 +241,35 @@
 }
 
 /* About View */
+.about-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.about-module-logo {
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+}
+
+.about-localized-desc {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #525252;
+  margin: 0 0 1.25rem;
+}
+
+.about-author-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
 .capability-list {
   margin: 0;
   padding-left: 1.25rem;

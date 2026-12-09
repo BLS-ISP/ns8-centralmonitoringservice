@@ -5,9 +5,10 @@ Produces a complete, self-contained NethServer 8 application catalog directory
 containing:
   - `repodata.json` & `repomd.json` (plus `repodata/repomd.json` &
     `repodata/repodata.json` for subdirectory compatibility)
-  - `<module-id>/metadata.json`, `<module-id>/logo.png`, and
-    `<module-id>/module_default_icon.png` copied from `hub/ui/public/` and
-    `collector/ui/public/`
+  - `<module-id>/metadata.json`, `<module-id>/logo.png`,
+    `<module-id>/module_default_icon.png`, and `<module-id>/screenshots/*.png`
+    copied from `hub/ui/public/`, `collector/ui/public/`, and
+    `docs/screenshots/{hub,collector}/`
   - `.nojekyll` and `index.html` landing page with 1-click NS8 Software Center
     repository instructions and CLI `add-module` commands.
 
@@ -41,8 +42,11 @@ MODULE_SPECS: tuple[dict[str, Any], ...] = (
             "description": {
                 "en": "Multi-tenant MSP monitoring, logging, alerting, and Grafana portal hub for NethServer 8, Linux, Windows, Proxmox VE, Web/SSL, and SNMP infrastructure.",
                 "de": "Mandantenfähiger MSP-Monitoring-, Logging-, Alerting- und Grafana-Portal-Hub für NethServer 8, Linux, Windows, Proxmox VE, Web/SSL und SNMP-Infrastrukturen.",
+                "it": "Hub centralizzato MSP multi-tenant di monitoraggio, logging, alerting e portale Grafana per infrastrutture NethServer 8, Linux, Windows, Proxmox VE, Web/SSL e SNMP.",
+                "fr": "Hub central MSP multi-locataire de supervision, journalisation, alertes et portail Grafana pour infrastructures NethServer 8, Linux, Windows, Proxmox VE, Web/SSL et SNMP.",
+                "es": "Hub central MSP multiinquilino de monitorización, registros, alertas y portal Grafana para infraestructuras NethServer 8, Linux, Windows, Proxmox VE, Web/SSL y SNMP.",
             },
-            "categories": ["monitoring", "administration"],
+            "categories": ["monitoring", "system_administration"],
             "authors": [{"name": "BLS-ISP", "email": "info@bls-isp.de"}],
             "docs": {
                 "documentation_url": "https://github.com/BLS-ISP/ns8-centralmonitoringservice#readme",
@@ -61,10 +65,13 @@ MODULE_SPECS: tuple[dict[str, Any], ...] = (
             "name": "Central Monitoring Collector",
             "upstream_name": "Grafana Alloy & Prometheus Exporters",
             "description": {
-                "en": "Lightweight rootless Grafana Alloy telemetry & log collector for customer NethServer 8 clusters and LAN infrastructure (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) with offline WAL buffering.",
-                "de": "Leichtgewichtiger Rootless-Grafana-Alloy-Telemetrie- und Log-Collector für Kunden-NethServer-8-Cluster und LAN-Infrastrukturen (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) mit Offline-WAL-Pufferung.",
+                "en": "Lightweight rootless Grafana Alloy telemetry and log collector pushing NethServer 8 (cgroups v2 pods, Restic backups) and customer LAN metrics (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) to Central Monitoring Hub over HTTPS.",
+                "de": "Leichtgewichtiger Rootless-Grafana-Alloy-Standortkollektor zum sicheren ausgehenden HTTPS-Push von NethServer-8- (cgroups-v2-Pods, Restic-Backups) und Kunden-LAN-Metriken (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) an den Central Monitoring Hub.",
+                "it": "Collettore leggero rootless basato su Grafana Alloy per l'invio sicuro via HTTPS di metriche e log di NethServer 8 (pod cgroups v2, backup Restic) e dell'infrastruttura LAN (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) a Central Monitoring Hub.",
+                "fr": "Collecteur léger sans privilèges root basé sur Grafana Alloy transmettant en HTTPS les métriques et journaux de NethServer 8 (pods cgroups v2, sauvegardes Restic) et du réseau local client (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) vers Central Monitoring Hub.",
+                "es": "Colector ligero sin privilegios root basado en Grafana Alloy para enviar de forma segura por HTTPS métricas y registros de NethServer 8 (pods cgroups v2, copias Restic) y de la red LAN del cliente (Proxmox VE, Windows, Linux, SNMP v2c/v3, Syslog) a Central Monitoring Hub.",
             },
-            "categories": ["monitoring", "administration"],
+            "categories": ["monitoring", "system_administration"],
             "authors": [{"name": "BLS-ISP", "email": "info@bls-isp.de"}],
             "docs": {
                 "documentation_url": "https://github.com/BLS-ISP/ns8-centralmonitoringservice#readme",
@@ -84,14 +91,14 @@ def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
 
 
-def _synthesize_fallback_png(rgb: tuple[int, int, int], size: int = 128) -> bytes:
-    """Create a valid 128x128 RGBA PNG if invoked before UI static icon exists."""
+def _synthesize_fallback_png(rgb: tuple[int, int, int], size: int = 256) -> bytes:
+    """Create a valid 256x256 RGBA PNG if invoked before UI static icon exists."""
     r, g, b = rgb
     rows: list[bytes] = []
     for y in range(size):
         row = bytearray([0])  # filter type 0 (None)
         for x in range(size):
-            border = x < 8 or x >= size - 8 or y < 8 or y >= size - 8
+            border = x < 12 or x >= size - 12 or y < 12 or y >= size - 12
             if border:
                 row.extend((max(0, r - 25), max(0, g - 25), max(0, b - 25), 255))
             else:
@@ -165,10 +172,10 @@ def normalize_semver_tag(raw_tag: str) -> tuple[str, bool, str]:
     """Return (ns8_semver_tag, is_testing, oci_image_tag)."""
     cleaned = raw_tag.strip()
     if not cleaned or cleaned in {"latest", "main", "master"}:
-        return "1.1.0", False, cleaned or "latest"
+        return "1.1.1", False, cleaned or "latest"
     semver = cleaned[1:] if cleaned.startswith("v") and len(cleaned) > 1 and cleaned[1].isdigit() else cleaned
     if not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\Z", semver):
-        return "1.1.0", True, cleaned
+        return "1.1.1", True, cleaned
     is_testing = "-" in semver
     return semver, is_testing, semver
 
@@ -248,11 +255,25 @@ def _render_landing_html(org: str, repo_name: str, semver_tag: str, catalog: lis
 """
 
 
+def _resolve_module_icon(mod_dir: Path) -> Path | None:
+    """Prefer ui/public/img/module_default_logo.png, then fallback to module_default_icon.png."""
+    public_dir = mod_dir / "ui" / "public"
+    candidates = (
+        public_dir / "img" / "module_default_logo.png",
+        public_dir / "module_default_icon.png",
+        mod_dir / "ui" / "src" / "assets" / "module_default_logo.png",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def generate_repository(
     *,
     root: Path = REPO_ROOT,
     org: str = "bls-isp",
-    tag: str = "1.1.0",
+    tag: str = "1.1.1",
     repo_name: str = "ns8-centralmonitoringservice",
     output_dir: Path,
     strict_assets: bool = False,
@@ -276,7 +297,7 @@ def generate_repository(
         mod_dir = root / spec["dir"]
         public_dir = mod_dir / "ui" / "public"
         meta_file = public_dir / "metadata.json"
-        icon_file = public_dir / "module_default_icon.png"
+        icon_file = _resolve_module_icon(mod_dir)
 
         if meta_file.is_file():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
@@ -285,14 +306,17 @@ def generate_repository(
         else:
             raise FileNotFoundError(f"Missing required {meta_file}")
 
-        if icon_file.is_file():
+        if icon_file is not None:
             icon_bytes = icon_file.read_bytes()
-            validate_png_bytes(icon_bytes)
+            w, h = validate_png_bytes(icon_bytes)
+            if strict_assets and (w < 128 or h < 128):
+                raise ValueError(f"Icon {icon_file} must be at least 128x128 (got {w}x{h})")
         elif not strict_assets:
             icon_bytes = _synthesize_fallback_png(spec["fallback_rgb"])
             validate_png_bytes(icon_bytes)
         else:
-            raise FileNotFoundError(f"Missing required {icon_file}")
+            expected_logo = public_dir / "img" / "module_default_logo.png"
+            raise FileNotFoundError(f"Missing required {expected_logo}")
 
         labels = parse_containerfile_labels(mod_dir / "Containerfile", gateway_image)
         source_image = f"ghcr.io/{clean_org}/{mod_id}"
@@ -311,24 +335,40 @@ def generate_repository(
         mod_out_metadata.update(
             {
                 "description": meta["description"],
-                "categories": list(meta.get("categories") or ["monitoring"]),
+                "categories": list(meta.get("categories") or ["monitoring", "system_administration"]),
                 "authors": list(meta.get("authors") or []),
                 "docs": docs_obj,
                 "source": source_image,
             }
         )
 
+        screenshots_src_dir = root / "docs" / "screenshots" / spec["dir"]
+        screenshot_files: list[tuple[str, bytes]] = []
+        if screenshots_src_dir.is_dir():
+            for png_path in sorted(screenshots_src_dir.glob("*.png")):
+                if png_path.is_file():
+                    png_bytes = png_path.read_bytes()
+                    validate_png_bytes(png_bytes)
+                    screenshot_files.append((png_path.name, png_bytes))
+
+        screenshot_rel_paths = [f"{mod_id}/screenshots/{fname}" for fname, _ in screenshot_files]
+
         for base in (output_dir / mod_id, repodata_subdir / mod_id):
             base.mkdir(parents=True, exist_ok=True)
             (base / "logo.png").write_bytes(icon_bytes)
             (base / "module_default_icon.png").write_bytes(icon_bytes)
             _write_json_lf(base / "metadata.json", mod_out_metadata)
+            if screenshot_files:
+                shots_out = base / "screenshots"
+                shots_out.mkdir(parents=True, exist_ok=True)
+                for fname, raw_png in screenshot_files:
+                    (shots_out / fname).write_bytes(raw_png)
 
         catalog_entry = {
             "id": mod_id,
             **mod_out_metadata,
             "logo": f"{mod_id}/logo.png",
-            "screenshots": [],
+            "screenshots": screenshot_rel_paths,
             "versions": [
                 {
                     "tag": semver_tag,
@@ -354,7 +394,7 @@ def generate_repository(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate NethServer 8 Software Center repository metadata & icons for GitHub Pages."
+        description="Generate NethServer 8 Software Center repository metadata, icons & screenshots for GitHub Pages."
     )
     parser.add_argument(
         "--org",
@@ -363,8 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--tag",
-        default="1.1.0",
-        help="Release version tag to advertise in Software Center (e.g. 1.1.0 or v1.1.0).",
+        default="1.1.1",
+        help="Release version tag to advertise in Software Center (e.g. 1.1.1 or v1.1.1).",
     )
     parser.add_argument(
         "--repo-name",
@@ -386,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--strict-assets",
         action="store_true",
-        help="Fail if ui/public/metadata.json or module_default_icon.png is missing.",
+        help="Fail if ui/public/metadata.json or ui/public/img/module_default_logo.png is missing.",
     )
     args = parser.parse_args(argv)
 

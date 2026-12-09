@@ -479,7 +479,9 @@ def test_ns8_backend_8_rules_and_containerfile_compliance() -> None:
     cf_text = (COLLECTOR_ROOT / "Containerfile").read_text(encoding="utf-8")
     assert "docker.io/grafana/alloy:v1.4.2" in cf_text
     assert "docker.io/prompve/prometheus-pve-exporter:3.4.5" in cf_text
-    assert "org.nethserver.rootfull=0" in cf_text
+    assert 'org.nethserver.rootfull="0"' in cf_text
+    assert 'org.nethserver.flags=""' not in cf_text
+    assert 'org.nethserver.volumes=""' not in cf_text
     assert "sed -i 's/\\r$//'" in cf_text
     assert "chmod +x" in cf_text
     assert (COLLECTOR_ROOT / "build-images.sh").is_file()

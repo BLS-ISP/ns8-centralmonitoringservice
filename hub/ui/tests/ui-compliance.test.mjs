@@ -118,15 +118,40 @@ test("NS8 UI Rule #3: en and de translation parity and mandatory NS8 keys", () =
   assert.ok(!deRaw.includes("{min}") && !deRaw.includes("{max}"));
 });
 
-test("v1.0.3–v1.1.0 UX: simulateCustomerView, ?orgId=1, NsMultiSelect LDAP, Hub Self-Monitoring, quick links, and version 1.1.0", () => {
+test("v1.0.3–v1.1.1 UX & ns8-apps 9/9 compliance: logos, 5-lang metadata, shortcuts, About.vue, and version 1.1.1", () => {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(uiRoot, "package.json"), "utf8")
   );
   const cfg = JSON.parse(
     fs.readFileSync(path.join(uiRoot, "public", "config.json"), "utf8")
   );
-  assert.equal(pkg.version, "1.1.0");
-  assert.equal(cfg.version, "1.1.0");
+  const meta = JSON.parse(
+    fs.readFileSync(path.join(uiRoot, "public", "metadata.json"), "utf8")
+  );
+  const shortcuts = JSON.parse(
+    fs.readFileSync(path.join(uiRoot, "public", "shortcuts.json"), "utf8")
+  );
+  assert.equal(pkg.version, "1.1.1");
+  assert.equal(cfg.version, "1.1.1");
+  assert.ok(Array.isArray(shortcuts));
+  assert.deepEqual(meta.categories, ["monitoring", "system_administration"]);
+  assert.deepEqual(cfg.categories, ["monitoring", "system_administration"]);
+  for (const lang of ["en", "de", "it", "fr", "es"]) {
+    assert.ok(meta.description[lang] && meta.description[lang].length >= 40);
+    assert.ok(cfg.description[lang] && cfg.description[lang].length >= 40);
+  }
+  assert.ok(meta.description.en.length >= 60);
+
+  for (const relLogo of [
+    path.join("src", "assets", "module_default_logo.png"),
+    path.join("public", "img", "module_default_logo.png"),
+    path.join("public", "module_default_icon.png"),
+  ]) {
+    const buf = fs.readFileSync(path.join(uiRoot, relLogo));
+    assert.equal(buf.readUInt32BE(0), 0x89504e47);
+    assert.equal(buf.readUInt32BE(16), 256);
+    assert.equal(buf.readUInt32BE(20), 256);
+  }
 
   const statusSrc = fs.readFileSync(
     path.join(uiRoot, "src", "views", "Status.vue"),
@@ -138,6 +163,10 @@ test("v1.0.3–v1.1.0 UX: simulateCustomerView, ?orgId=1, NsMultiSelect LDAP, Hu
   );
   const tenantsSrc = fs.readFileSync(
     path.join(uiRoot, "src", "views", "Tenants.vue"),
+    "utf8"
+  );
+  const aboutSrc = fs.readFileSync(
+    path.join(uiRoot, "src", "views", "About.vue"),
     "utf8"
   );
 
@@ -161,4 +190,10 @@ test("v1.0.3–v1.1.0 UX: simulateCustomerView, ?orgId=1, NsMultiSelect LDAP, Hu
   assert.ok(tenantsSrc.includes("open_filtered_msp_view_btn"));
   assert.ok(tenantsSrc.includes("simulate_customer_view_modal_btn"));
   assert.ok(tenantsSrc.includes("enable_portal_now_btn"));
+  assert.ok(aboutSrc.includes("module_default_logo.png"));
+  assert.ok(aboutSrc.includes("PageTitleService"));
+  assert.ok(aboutSrc.includes("list-installed-modules"));
+  assert.ok(aboutSrc.includes("relnotes_url"));
+  assert.ok(aboutSrc.includes("terms_url"));
+  assert.ok(aboutSrc.includes("mailto:"));
 });

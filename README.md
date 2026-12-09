@@ -1,4 +1,4 @@
-# NS8 Central Monitoring Service (`v1.1.0`)
+# NS8 Central Monitoring Service (`v1.1.1`)
 
 Multi-tenant open-source observability, metrics, and centralized logging platform for **Managed Service Providers (MSPs)** built on **NethServer 8 (NS8)** — engineered as a drop-in replacement for legacy fleet monitoring systems (**PRTG, Checkmk, and Zabbix**) across **> 1,500 monitored systems**.
 
@@ -86,12 +86,30 @@ flowchart LR
 
 ---
 
+## Screenshots
+
+### Central Monitoring Hub & Grafana 11 Enterprise NOC
+
+| Multi-Tenant Fleet, Simulated Customer View & Alloy Onboarding | Live AD/LDAP Multi-Select SSO, S3/Thanos & Hub Self-Monitoring |
+| :---: | :---: |
+| [![NS8 Hub Tenants, Simulated Customer View and Alloy Onboarding](docs/screenshots/hub/01-hub-tenants-portal.png)](docs/screenshots/hub/01-hub-tenants-portal.png) | [![NS8 Hub Settings with Live AD/LDAP Group and User Multi-Select](docs/screenshots/hub/02-hub-settings-ad-multiselect.png)](docs/screenshots/hub/02-hub-settings-ad-multiselect.png) |
+| **Grafana 11 NOC — MSP Executive Fleet Overview** | **Grafana 11 NOC — NS8 `cgroups v2` Pods & Restic Backups** |
+| [![Grafana 11 MSP Executive Fleet Overview Dashboard](docs/screenshots/hub/03-grafana-noc-executive.png)](docs/screenshots/hub/03-grafana-noc-executive.png) | [![Grafana 11 NS8 Cluster cgroups v2 Pod Telemetry and Restic Backups](docs/screenshots/hub/04-grafana-ns8-pods-restic.png)](docs/screenshots/hub/04-grafana-ns8-pods-restic.png) |
+
+### Central Monitoring Collector (Customer NS8 Site Module)
+
+| Hub TLS Uplink, Offline WAL Buffer & Customer LAN Targets | Zero-Root NS8 Cluster Pod (`cgroups v2`) & Restic Harvesting |
+| :---: | :---: |
+| [![NS8 Collector Status, WAL Buffer and LAN Targets](docs/screenshots/collector/01-collector-status-targets.png)](docs/screenshots/collector/01-collector-status-targets.png) | [![NS8 Collector Zero-Root cgroups v2 Pod and Restic Backup Harvesting](docs/screenshots/collector/02-collector-ns8-cgroups-harvest.png)](docs/screenshots/collector/02-collector-ns8-cgroups-harvest.png) |
+
+---
+
 ## Feature Matrix
 
 | Area | Capability | Technical Implementation |
 | :--- | :--- | :--- |
 | **Multi-Tenancy & Ingest Protection** | Tamper-proof tenant isolation across overlapping customer LANs (`192.168.1.0/24`) | `hub-gateway` verifies salted SHA-256 token digests (`hmac.compare_digest`), decodes Snappy/Protobuf `WriteRequest` & Loki streams, strips spoofed headers/labels, and stamps `customer` server-side |
-| **Multi-User Customer Portals** | Isolated per-customer Grafana portals (`https://<hub-fqdn>/login`) with automatic Org Home Dashboard (`NS8 & MSP Gesamtübersicht`) | Dedicated Grafana Orgs supporting multiple customer accounts (`Viewer` & `Editor` roles, inline portal activation, password generator/reset, suspend/enable, 1-click credentials copy), `editable: false` server-proxied datasources, disabled Grafana alerting/provisioning routes (`403`), `prom-label-proxy` PromQL AST rewriting, and Loki `X-Scope-OrgID` partitioning |
+| **Multi-User Customer Portals** | Isolated per-customer Grafana portals (`https://<hub-fqdn>/login`) with automatic Org Home Dashboard (`MSP & NS8 Executive Fleet Overview`) | Dedicated Grafana Orgs supporting multiple customer accounts (`Viewer` & `Editor` roles, inline portal activation, password generator/reset, suspend/enable, 1-click credentials copy), `editable: false` server-proxied datasources, disabled Grafana alerting/provisioning routes (`403`), `prom-label-proxy` PromQL AST rewriting, and Loki `X-Scope-OrgID` partitioning |
 | **MSP Fleet View, 1-Click Simulated Customer View & Live AD/LDAP Multi-Select SSO** | Unified cross-tenant fleet dashboards (`/?orgId=1`), 1-click simulated customer view (`/?orgId=<id>`), and live AD/LDAP group & user multi-select discovery (`NsMultiSelect`) | Grafana Main Org (`Org 1`) + automatic 1-way MSP staff & multi-org `ldap.toml` provisioning (`Admin` for MSP Admins, Read-Only `Viewer` for MSP Editors/Support; `/d/ns8-multi-cluster-overview?orgId=1&var-customer=<slug>` fallback when portal is disabled), live LDAPv3 **group & user** discovery (`discover-ldap-groups` with All / Groups Only / Users Only scope filtering), multi-principal assignment (`ldap_*_principals` combining groups + individual users with automatic short-name -> DN resolution), `member_of = "distinguishedName"` / `"dn"` Grafana `ldap.go` integration, AD nested groups (`1.2.840.113556.1.4.1941`), and quick-pick `test-ldap-user` tester |
 | **Scale > 1,500 Systems** | Live-switchable storage backend (`local` vs. `s3`) without data loss | Local Podman volumes for compact deployments; **S3 / MinIO** via native Loki TSDB v13 + **Thanos Sidecar, Store Gateway & Query** for multi-month retention |
 | **NS8 Site Collector & Hub Node Self-Monitoring** | Zero-inbound-port LAN monitoring, **Rootless Linux `cgroups v2` NS8 Pod & Module Telemetry**, and built-in Hub Node Self-Monitoring | `central-monitoring-collector` (and built-in Hub `monitor_local_ns8_node` / `local_node_customer`) harvests world-readable Linux `cgroups v2` (`ns8_module_*` & `ns8_pod_unit_*`: CPU, throttling, working-set RAM, swap, Disk I/O, PIDs, OOM kills across both rootless `user-<UID>.slice` and rootful `system.slice` NS8 modules), Restic backup state (`ns8.prom`), Proxmox VE, Windows, Linux, SNMP v2c/v3 (`if_mib`, `apcupsd`, `synology`, `qnap`, `fortigate`, `mikrotik`, `printer`), and Syslog with local disk WAL buffering |
@@ -106,14 +124,14 @@ flowchart LR
 
 ### Pre-Provisioned Grafana 11 NOC Dashboards (`shared/dashboards/`)
 
-| Dashboard File | UID | Title | Panels | Template Variables & Purpose |
+| Dashboard File | UID | Dashboard Scope | Panels | Template Variables & Purpose |
 | :--- | :--- | :--- | :---: | :--- |
-| `ns8-multi-cluster-overview.json` | `ns8-multi-cluster-overview` | **NS8 & MSP Gesamtübersicht** | `22` (`17` vis + `5` rows) | `$customer`, `$site` — Automatic Org Home Dashboard: fleet health, Restic backups, active alerts, top saturation & drill-down links |
-| `ns8-pods-and-modules.json` | `ns8-pods-and-modules` | **NethServer 8 Pods, Module & Container** | `21` (`16` vis + `5` rows) | `$customer`, `$site`, `$instance`, `$module_id` — Rootless & rootful `cgroups v2` CPU, throttling, working-set RAM, swap, Disk I/O, PIDs, OOM kills & per-container units |
-| `linux-windows-servers.json` | `linux-windows-servers` | **Linux- & Windows-Server Deep-Dive** | `24` (`18` vis + `6` rows) | `$customer`, `$site`, `$device_role`, `$instance` — CPU, load, memory, disk/inode saturation, network, Windows auto-services, Linux `systemd` units & host logs |
-| `proxmox-snmp-infrastructure.json` | `proxmox-snmp-infrastructure` | **Proxmox VE, Netzwerk, USV & NAS** | `27` (`21` vis + `6` rows) | `$customer`, `$site`, `$instance` — PVE quorum/ZFS/storage/VMs, switch/firewall 64-bit interface traffic & errors, UPS battery/runtime, Synology/QNAP NAS & RFC 3805 printers |
-| `web-ssl-uptime.json` | `web-ssl-uptime` | **Web, DNS & SSL-Zertifikate (SLA)** | `13` (`10` vis + `3` rows) | `$customer`, `$site`, `$instance` — HTTP/HTTPS availability, response latency breakdown, DNS resolution & TLS certificate expiry countdown |
-| `central-log-explorer.json` | `central-log-explorer` | **Zentraler Log- & Security-Explorer** | `10` (`7` vis + `3` rows) | `$customer`, `$site`, `$device_role`, `$instance`, `$job`, `$level`, `$log_search` — Full-text Loki search, log volume histograms, Windows Security EventIDs (`4625`/`4720`/`4740`) & firewall syslog |
+| `ns8-multi-cluster-overview.json` | `ns8-multi-cluster-overview` | **MSP & NS8 Executive Fleet Overview** | `22` (`17` vis + `5` rows) | `$customer`, `$site` — Automatic Org Home Dashboard: fleet health, Restic backups, active alerts, top saturation & drill-down links |
+| `ns8-pods-and-modules.json` | `ns8-pods-and-modules` | **NethServer 8 Pods, Modules & Containers** | `21` (`16` vis + `5` rows) | `$customer`, `$site`, `$instance`, `$module_id` — Rootless & rootful `cgroups v2` CPU, throttling, working-set RAM, swap, Disk I/O, PIDs, OOM kills & per-container units |
+| `linux-windows-servers.json` | `linux-windows-servers` | **Linux & Windows Server Deep-Dive** | `24` (`18` vis + `6` rows) | `$customer`, `$site`, `$device_role`, `$instance` — CPU, load, memory, disk/inode saturation, network, Windows auto-services, Linux `systemd` units & host logs |
+| `proxmox-snmp-infrastructure.json` | `proxmox-snmp-infrastructure` | **Proxmox VE, Network, UPS & NAS** | `27` (`21` vis + `6` rows) | `$customer`, `$site`, `$instance` — PVE quorum/ZFS/storage/VMs, switch/firewall 64-bit interface traffic & errors, UPS battery/runtime, Synology/QNAP NAS & RFC 3805 printers |
+| `web-ssl-uptime.json` | `web-ssl-uptime` | **Web, DNS & SSL Certificates (SLA)** | `13` (`10` vis + `3` rows) | `$customer`, `$site`, `$instance` — HTTP/HTTPS availability, response latency breakdown, DNS resolution & TLS certificate expiry countdown |
+| `central-log-explorer.json` | `central-log-explorer` | **Central Log & Security Explorer** | `10` (`7` vis + `3` rows) | `$customer`, `$site`, `$device_role`, `$instance`, `$job`, `$level`, `$log_search` — Full-text Loki search, log volume histograms, Windows Security EventIDs (`4625`/`4720`/`4740`) & firewall syslog |
 
 ### Standard MSP Prometheus Alert Rule Packs (`shared/rules/` — 81 Rules Total)
 
@@ -184,9 +202,9 @@ All static validators, Draft-07 schema checks, backend/security test suites, and
 
 | Command | Description |
 | :--- | :--- |
-| `python scripts/validate-monorepo.py` | Validates LF line endings (`0` CRLF), UTF-8 without BOM, Python 3.9 compatibility (`[PY39-COMPAT]`), all 57 Draft-07 JSON Schemas, all 8 NS8 Backend Rules, all 3 NS8 Cockpit UI Rules, `LICENSE`, Software Center icons/`metadata.json`, all 6 dashboards, 6 Alloy templates, and 6 rule packs |
+| `python scripts/validate-monorepo.py` | Validates LF line endings (`0` CRLF), UTF-8 without BOM, Python 3.9 compatibility (`[PY39-COMPAT]`), all 57 Draft-07 JSON Schemas, all 8 NS8 Backend Rules, all 3 NS8 Cockpit UI Rules, `LICENSE`, Software Center `metadata.json` (standard categories & 5 languages), `shortcuts.json`, NS8 App List logos (`>= 128x128`), screenshots, all 6 dashboards, 6 Alloy templates, and 6 rule packs |
 | `python scripts/validate-monorepo.py --strict` | Strict CI gate: additionally enforces complete presence and schema parity across `hub/`, `collector/`, both Cockpit UIs, and Software Center assets |
-| `python scripts/generate-repomd.py --org bls-isp --tag 1.1.0 --output-dir _site` | Generates a static NS8 Software Center repository (`repodata.json` / `repomd.json` + module icons) for GitHub Pages hosting |
+| `python scripts/generate-repomd.py --org bls-isp --tag 1.1.1 --output-dir _site` | Generates a static NS8 Software Center repository (`repodata.json` / `repomd.json`, module icons, and screenshots) for GitHub Pages hosting |
 | `python -m pytest tests -v` | Runs the full 261-test Python suite (contract, Hub core, tenancy/gateway security, live AD/LDAPv3, multi-user portals & 1-click MSP view, cgroups-v2 NS8 pod/module harvester, 6 NOC dashboards, probes/alerting, Cockpit UI compliance, site collector, and async E2E lifecycle tests) |
 | `npm --prefix hub/ui ci && npm --prefix hub/ui run build` | Installs dependencies and builds the production Hub Cockpit UI bundle into `hub/ui/dist/` |
 | `npm --prefix collector/ui ci && npm --prefix collector/ui run build` | Installs dependencies and builds the production Collector Cockpit UI bundle into `collector/ui/dist/` |
@@ -199,11 +217,11 @@ All static validators, Draft-07 schema checks, backend/security test suites, and
 
 ```text
 ns8-centralmonitoringservice/
-├── .github/workflows/          # GitHub Actions CI (incl. python:3.9-slim), GHCR OCI publishing & Software Center repo
+├── .github/workflows/          # GitHub Actions CI (incl. python:3.9-slim), GHCR OCI publishing, Software Center repo & GitHub Releases
 ├── collector/                  # Standalone NS8 module `central-monitoring-collector` (Grafana Alloy + PVE Exporter)
 │   ├── imageroot/              # NS8 actions, systemd --user units, rootless cgroups-v2 NS8 harvester & Alloy renderer
 │   ├── tests/                  # Robot Framework live NS8 VM end-to-end suite (`test-module.sh`)
-│   ├── ui/                     # Bilingual (EN/DE) NS8 Cockpit UI (`@nethserver/ns8-ui-lib`, `metadata.json` & icon)
+│   ├── ui/                     # Bilingual (EN/DE) NS8 Cockpit UI (`@nethserver/ns8-ui-lib`, `metadata.json`, `shortcuts.json` & 256x256 logo)
 │   ├── Containerfile           # Rootless OCI module image definition
 │   ├── README.md               # Complete `central-monitoring-collector` module developer & operator reference
 │   └── build-images.sh         # Local / CI OCI image build script
@@ -211,7 +229,7 @@ ns8-centralmonitoringservice/
 │   ├── gateway/                # Python aiohttp Auth & Tenancy Gateway (Snappy/Protobuf stamping & internal relay)
 │   ├── imageroot/              # 26 NS8 actions (22 schema-validated), systemd --user units (Prometheus, Loki, Grafana 11, Thanos)
 │   ├── tests/                  # Robot Framework live NS8 VM end-to-end suite (`test-module.sh`)
-│   ├── ui/                     # Bilingual (EN/DE) NS8 Cockpit UI (`@nethserver/ns8-ui-lib`, `metadata.json` & icon)
+│   ├── ui/                     # Bilingual (EN/DE) NS8 Cockpit UI (`@nethserver/ns8-ui-lib`, `metadata.json`, `shortcuts.json` & 256x256 logo)
 │   ├── Containerfile           # Rootless OCI module image definition
 │   ├── README.md               # Complete `central-monitoring-hub` module developer & operator reference
 │   └── build-images.sh         # Build script for `central-monitoring-hub-gateway` and `central-monitoring-hub`
@@ -221,10 +239,10 @@ ns8-centralmonitoringservice/
 │   ├── rules/                  # 6 MSP Prometheus alert rule packs (81 rules: NS8, Linux, Windows, Proxmox, Web/SSL, SNMP)
 │   └── schemas/                # 57 self-contained JSON Schema Draft-07 contracts for all NS8 actions
 ├── scripts/
-│   ├── generate-repomd.py      # NS8 Software Center repository generator (`repodata.json` / `repomd.json` + icons)
+│   ├── generate-repomd.py      # NS8 Software Center repository generator (`repodata.json` / `repomd.json`, logos & screenshots)
 │   └── validate-monorepo.py    # Zero-dependency architecture, LF, Python 3.9, Software Center & NS8 rule validator
-├── tests/                      # 261 automated unit, contract, security, UI & E2E integration tests (pytest)
-├── docs/                       # MSP & customer user manuals, dashboard/alert catalog, Day-2 ops, ADRs & migration guides
+├── tests/                      # Automated unit, contract, security, UI & E2E integration tests (pytest)
+├── docs/                       # Screenshots gallery (`screenshots/`), MSP & customer manuals, dashboard/alert catalog, Day-2 ops, ADRs & migration guides
 ├── LICENSE                     # GNU General Public License v3.0 (GPL-3.0-or-later)
 ├── CAPABILITY-MAP.md           # Capability decomposition & build dependency graph
 └── SPEC-*.md                   # Authoritative module specifications across all 6 capabilities

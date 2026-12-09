@@ -462,10 +462,11 @@ def test_live_ns8_01_and_03_directory_mounts_volumes_label_and_envfile_guards(
     assert "secret-pve-tok" in pve_mounted
     assert pve_mounted == (state_dir / "pve.yml").read_text(encoding="utf-8")
 
-    # 2. LIVE-NS8-03: Containerfile drops unused alloy-wal-data volume
+    # 2. LIVE-NS8-03 & v1.1.1: Containerfile omits unused alloy-wal-data and empty volumes/flags labels
     cf_text = (COLLECTOR_ROOT / "Containerfile").read_text(encoding="utf-8")
     assert "alloy-wal-data" not in cf_text
-    assert 'org.nethserver.volumes=""' in cf_text
+    assert "org.nethserver.volumes=" not in cf_text
+    assert 'org.nethserver.flags=""' not in cf_text
 
     # 3. LIVE-NS8-03: restore-module & clone-module guard missing state/environment safely
     empty_state = tmp_path / "empty_state"

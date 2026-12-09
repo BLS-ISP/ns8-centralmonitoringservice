@@ -17,8 +17,11 @@ Python 3 standard library plus `jsonschema` (Draft-07):
      (when present).
   6. Grafana dashboard JSONs, standalone Alloy templates, and Prometheus rule
      packs have valid structure and balanced delimiters/placeholders.
-  7. Root `LICENSE` (GPL-3.0), NS8 Software Center `metadata.json` & PNG icons
-     (`module_default_icon.png`), and `scripts/generate-repomd.py` smoke test.
+  7. Root `LICENSE` (GPL-3.0), NS8 Software Center `metadata.json` (standard
+     categories + 5-language descriptions >= 60 chars EN), `shortcuts.json`,
+     NS8 App List logos (`ui/public/img/module_default_logo.png`,
+     `ui/src/assets/module_default_logo.png`, `module_default_icon.png`
+     >= 128x128), screenshots, and `scripts/generate-repomd.py` smoke test.
 """
 
 from __future__ import annotations
@@ -129,6 +132,24 @@ MANDATORY_NS8_UI_KEYS: tuple[str, ...] = (
     "error.cannot_retrieve_installed_modules",
     "error.cannot_retrieve_module_info",
 )
+
+NS8_STANDARD_CATEGORIES: frozenset[str] = frozenset({
+    "core",
+    "development",
+    "collaboration",
+    "system_administration",
+    "office",
+    "documentation",
+    "database",
+    "storage",
+    "monitoring",
+    "web",
+    "communication",
+    "security",
+    "multimedia",
+})
+
+REQUIRED_METADATA_LANGS: tuple[str, ...] = ("en", "de", "it", "fr", "es")
 
 EXPECTED_RULE_FILES: tuple[str, ...] = (
     "ns8-cluster.yml",
@@ -1175,7 +1196,12 @@ def validate_alert_rules(root: Path, report: ValidationReport) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _validate_png_file(path: Path) -> str | None:
+def _validate_png_file(
+    path: Path,
+    *,
+    min_width: int = 1,
+    min_height: int = 1,
+) -> str | None:
     raw = path.read_bytes()
     if len(raw) < 33 or not raw.startswith(PNG_SIGNATURE):
         return "invalid 8-byte PNG signature"
@@ -1200,6 +1226,8 @@ def _validate_png_file(path: Path) -> str | None:
             width, height = struct.unpack(">II", cdata[:8])
             if width <= 0 or height <= 0:
                 return "IHDR dimensions must be > 0"
+            if width < min_width or height < min_height:
+                return f"IHDR dimensions {width}x{height} smaller than minimum {min_width}x{min_height}"
             saw_ihdr = True
         elif ctype == b"IEND":
             saw_iend = True
@@ -1226,14 +1254,22 @@ def validate_license_and_software_center(
     elif root == REPO_ROOT:
         report.error("LICENSE", "Missing root LICENSE file")
 
-    # 2. Module Software Center metadata.json + module_default_icon.png
+    # 2. Module Software Center metadata.json, shortcuts.json & NS8 App List PNG logos
     for mod_name in ("hub", "collector"):
-        public_dir = root / mod_name / "ui" / "public"
+        ui_dir = root / mod_name / "ui"
+        public_dir = ui_dir / "public"
         if not public_dir.is_dir():
+            if strict:
+                report.error("SOFTWARE-CENTER", f"Missing {rel(public_dir, root)}")
             continue
 
         meta_file = public_dir / "metadata.json"
-        icon_file = public_dir / "module_default_icon.png"
+        shortcuts_file = public_dir / "shortcuts.json"
+        logo_candidates = (
+            public_dir / "img" / "module_default_logo.png",
+            ui_dir / "src" / "assets" / "module_default_logo.png",
+            public_dir / "module_default_icon.png",
+        )
 
         if meta_file.is_file():
             report.bump("module_metadata")
@@ -1246,11 +1282,35 @@ def validate_license_and_software_center(
                 if not isinstance(meta.get("name"), str) or not meta["name"].strip():
                     report.error("SOFTWARE-CENTER", f"{rel(meta_file, root)} missing non-empty 'name'")
                 desc = meta.get("description")
-                if not isinstance(desc, dict) or not str(desc.get("en") or "").strip() or not str(desc.get("de") or "").strip():
-                    report.error("SOFTWARE-CENTER", f"{rel(meta_file, root)} must include non-empty description.en and description.de")
+                if not isinstance(desc, dict):
+                    report.error("SOFTWARE-CENTER", f"{rel(meta_file, root)} 'description' must be a JSON object")
+                else:
+                    missing_langs = [
+                        lang
+                        for lang in REQUIRED_METADATA_LANGS
+                        if not isinstance(desc.get(lang), str) or not desc[lang].strip()
+                    ]
+                    if missing_langs:
+                        report.error(
+                            "SOFTWARE-CENTER",
+                            f"{rel(meta_file, root)} missing required description language(s): {', '.join(missing_langs)}",
+                        )
+                    en_desc = str(desc.get("en") or "").strip()
+                    if len(en_desc) < 60:
+                        report.error(
+                            "SOFTWARE-CENTER",
+                            f"{rel(meta_file, root)} description.en must be at least 60 characters for ns8-apps compliance (got {len(en_desc)})",
+                        )
                 cats = meta.get("categories")
-                if not isinstance(cats, list) or not cats:
-                    report.error("SOFTWARE-CENTER", f"{rel(meta_file, root)} must include a non-empty 'categories' list")
+                if not isinstance(cats, list) or not cats or not all(isinstance(c, str) and c.strip() for c in cats):
+                    report.error("SOFTWARE-CENTER", f"{rel(meta_file, root)} must include a non-empty 'categories' string list")
+                else:
+                    invalid_cats = [c for c in cats if c not in NS8_STANDARD_CATEGORIES]
+                    if invalid_cats:
+                        report.error(
+                            "SOFTWARE-CENTER",
+                            f"{rel(meta_file, root)} contains non-standard NS8 category/categories {invalid_cats}; allowed: {sorted(NS8_STANDARD_CATEGORIES)}",
+                        )
                 docs = meta.get("docs")
                 if not isinstance(docs, dict) or not all(str(docs.get(k) or "").strip() for k in ("documentation_url", "bug_url", "code_url")):
                     report.error(
@@ -1262,13 +1322,33 @@ def validate_license_and_software_center(
         elif strict:
             report.error("SOFTWARE-CENTER", f"Missing {rel(meta_file, root)}")
 
-        if icon_file.is_file():
-            report.bump("module_icons")
-            png_err = _validate_png_file(icon_file)
-            if png_err:
-                report.error("SOFTWARE-CENTER", f"{rel(icon_file, root)} invalid PNG: {png_err}")
+        if shortcuts_file.is_file():
+            report.bump("module_shortcuts")
+            try:
+                shortcuts_data = json.loads(shortcuts_file.read_text(encoding="utf-8"))
+                if not isinstance(shortcuts_data, list):
+                    report.error("SOFTWARE-CENTER", f"{rel(shortcuts_file, root)} root must be a JSON array")
+            except json.JSONDecodeError as exc:
+                report.error("SOFTWARE-CENTER", f"{rel(shortcuts_file, root)} invalid JSON: {exc}")
         elif strict:
-            report.error("SOFTWARE-CENTER", f"Missing {rel(icon_file, root)}")
+            report.error("SOFTWARE-CENTER", f"Missing {rel(shortcuts_file, root)}")
+
+        for logo_file in logo_candidates:
+            if logo_file.is_file():
+                report.bump("module_icons")
+                png_err = _validate_png_file(logo_file, min_width=128, min_height=128)
+                if png_err:
+                    report.error("SOFTWARE-CENTER", f"{rel(logo_file, root)} invalid PNG: {png_err}")
+            elif strict:
+                report.error("SOFTWARE-CENTER", f"Missing {rel(logo_file, root)}")
+
+        shots_dir = root / "docs" / "screenshots" / mod_name
+        if shots_dir.is_dir():
+            for shot_file in sorted(shots_dir.glob("*.png")):
+                report.bump("module_screenshots")
+                shot_err = _validate_png_file(shot_file, min_width=128, min_height=128)
+                if shot_err:
+                    report.error("SOFTWARE-CENTER", f"{rel(shot_file, root)} invalid screenshot PNG: {shot_err}")
 
     # 3. Smoke-test scripts/generate-repomd.py when present
     repomd_script = root / "scripts" / "generate-repomd.py"
@@ -1299,10 +1379,32 @@ def validate_license_and_software_center(
                         parsed = json.loads(idx_file.read_text(encoding="utf-8"))
                         if not isinstance(parsed, list) or len(parsed) != 2:
                             report.error("REPOMD", f"{idx_file.name} must contain 2 catalog entries")
-                for mod_id in ("central-monitoring-hub", "central-monitoring-collector"):
+                by_id = {entry.get("id"): entry for entry in catalog if isinstance(entry, dict)}
+                for mod_id, mod_dir_name in (
+                    ("central-monitoring-hub", "hub"),
+                    ("central-monitoring-collector", "collector"),
+                ):
                     logo_path = out_path / mod_id / "logo.png"
-                    if not logo_path.is_file() or _validate_png_file(logo_path) is not None:
-                        report.error("REPOMD", f"generate-repomd.py produced missing/invalid PNG for {mod_id}")
+                    if not logo_path.is_file() or _validate_png_file(logo_path, min_width=128, min_height=128) is not None:
+                        report.error("REPOMD", f"generate-repomd.py produced missing/invalid PNG (<128x128) for {mod_id}")
+                    entry = by_id.get(mod_id) or {}
+                    entry_cats = entry.get("categories") or []
+                    if not entry_cats or any(c not in NS8_STANDARD_CATEGORIES for c in entry_cats):
+                        report.error("REPOMD", f"generate-repomd.py emitted non-standard categories for {mod_id}: {entry_cats}")
+                    entry_desc = entry.get("description") or {}
+                    if any(not str(entry_desc.get(lang) or "").strip() for lang in REQUIRED_METADATA_LANGS):
+                        report.error("REPOMD", f"generate-repomd.py missing 5-language descriptions for {mod_id}")
+                    src_shots = sorted((root / "docs" / "screenshots" / mod_dir_name).glob("*.png"))
+                    if src_shots:
+                        emitted_shots = entry.get("screenshots") or []
+                        if len(emitted_shots) != len(src_shots):
+                            report.error(
+                                "REPOMD",
+                                f"generate-repomd.py emitted {len(emitted_shots)} screenshots for {mod_id}; expected {len(src_shots)}",
+                            )
+                        for rel_shot in emitted_shots:
+                            if not (out_path / rel_shot).is_file():
+                                report.error("REPOMD", f"generate-repomd.py missing copied screenshot {rel_shot}")
         except Exception as exc:
             report.error("REPOMD", f"scripts/generate-repomd.py smoke test failed: {exc}")
     elif root == REPO_ROOT:
