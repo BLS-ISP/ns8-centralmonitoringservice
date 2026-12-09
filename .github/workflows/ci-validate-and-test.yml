@@ -484,10 +484,15 @@ jobs:
       - name: Smoke-test prom-label-proxy (v0.16.2), Thanos (v0.42.5) & PVE Exporter (3.12.0)
         run: |
           set -euo pipefail
-          docker run --rm quay.io/prometheuscommunity/prom-label-proxy:v0.16.2 --help 2>&1 | grep -q -- "--enable-label-apis"
-          docker run --rm quay.io/thanos/thanos:v0.42.5 query --help 2>&1 | grep -q -- "--endpoint"
-          docker run --rm quay.io/thanos/thanos:v0.42.5 sidecar --help 2>&1 | grep -q -- "--objstore.config-file"
-          docker run --rm quay.io/thanos/thanos:v0.42.5 store --help 2>&1 | grep -q -- "--objstore.config-file"
+          PLP_HELP="$(docker run --rm quay.io/prometheuscommunity/prom-label-proxy:v0.16.2 --help 2>&1 || true)"
+          grep -q -- "--enable-label-apis" <<< "${PLP_HELP}"
+          grep -q -- "--header-name" <<< "${PLP_HELP}"
+          THANOS_Q_HELP="$(docker run --rm quay.io/thanos/thanos:v0.42.5 query --help 2>&1 || true)"
+          grep -q -- "--endpoint" <<< "${THANOS_Q_HELP}"
+          THANOS_S_HELP="$(docker run --rm quay.io/thanos/thanos:v0.42.5 sidecar --help 2>&1 || true)"
+          grep -q -- "--objstore.config-file" <<< "${THANOS_S_HELP}"
+          THANOS_ST_HELP="$(docker run --rm quay.io/thanos/thanos:v0.42.5 store --help 2>&1 || true)"
+          grep -q -- "--objstore.config-file" <<< "${THANOS_ST_HELP}"
           docker run --rm --entrypoint python3 docker.io/prompve/prometheus-pve-exporter:3.12.0 -c "import socket; print('pve-exporter python3 OK')"
 
       - name: Validate rendered Collector & Standalone Alloy configs with upstream alloy fmt (v1.22.0)
