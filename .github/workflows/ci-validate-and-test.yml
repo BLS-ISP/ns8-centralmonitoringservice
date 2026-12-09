@@ -385,10 +385,13 @@ jobs:
       - name: Verify live Prometheus v2.54.1 -> v3.13.7 TSDB in-place upgrade compatibility
         run: |
           set -euo pipefail
-          mkdir -p /tmp/ns8-cms-tsdb-upgrade
+          mkdir -p /tmp/ns8-cms-tsdb-upgrade /tmp/ns8-cms-v2-prom
           chmod 0777 /tmp/ns8-cms-tsdb-upgrade
+          cp -r /tmp/ns8-cms-ci-configs/config/prometheus/* /tmp/ns8-cms-v2-prom/
+          grep -v 'fallback_scrape_protocol:' /tmp/ns8-cms-ci-configs/config/prometheus/prometheus.yml > /tmp/ns8-cms-v2-prom/prometheus.yml
+          chmod -R a+rX /tmp/ns8-cms-v2-prom
           docker run -d --rm --name prom-v2-seed --network host \
-            -v "/tmp/ns8-cms-ci-configs/config/prometheus:/etc/prometheus:ro" \
+            -v "/tmp/ns8-cms-v2-prom:/etc/prometheus:ro" \
             -v "/tmp/ns8-cms-tsdb-upgrade:/prometheus" \
             quay.io/prometheus/prometheus:v2.54.1 \
             --config.file=/etc/prometheus/prometheus.yml \
@@ -518,6 +521,8 @@ jobs:
           docker build -t central-monitoring-hub-gateway:ci-scan -f hub/gateway/Containerfile hub/gateway
           docker run --rm --entrypoint python3 central-monitoring-hub-gateway:ci-scan -c "import aiohttp, snappy; print('aiohttp:', aiohttp.__version__)"
           docker run --rm --entrypoint python3 central-monitoring-hub-gateway:ci-scan -c "import importlib.util, sys; assert importlib.util.find_spec('pip') is None and importlib.util.find_spec('setuptools') is None, 'packaging tools must be stripped from runtime stage'; print('runtime stripped OK')"
+          docker save central-monitoring-hub-gateway:ci-scan -o /tmp/hub-gateway-ci.tar
+          chmod a+r /tmp/hub-gateway-ci.tar
 
       - name: Scan all 11 Hub & Collector images with Trivy 0.77.0
         run: |
@@ -546,17 +551,26 @@ jobs:
           blocking = []
 
           for label, img, is_custom in IMAGES:
-              if not is_custom:
-                  subprocess.run(["docker", "pull", "-q", img], check=True)
-              proc = subprocess.run(
-                  [
+              if is_custom:
+                  cmd = [
                       "docker", "run", "--rm",
-                      "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                      "-v", "/tmp/hub-gateway-ci.tar:/scan/hub-gateway.tar:ro",
                       "-v", "trivy-ci-cache:/root/.cache",
                       "docker.io/aquasec/trivy:0.77.0",
-                      "image", "--format", "json", "--quiet",
+                      "image", "--input", "/scan/hub-gateway.tar",
+                      "--format", "json", "--quiet", "--timeout", "10m",
+                  ]
+              else:
+                  cmd = [
+                      "docker", "run", "--rm",
+                      "-v", "trivy-ci-cache:/root/.cache",
+                      "docker.io/aquasec/trivy:0.77.0",
+                      "image", "--image-src", "remote",
+                      "--format", "json", "--quiet", "--timeout", "10m",
                       img,
-                  ],
+                  ]
+              proc = subprocess.run(
+                  cmd,
                   capture_output=True,
                   text=True,
                   encoding="utf-8",

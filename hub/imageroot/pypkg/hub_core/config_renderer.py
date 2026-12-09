@@ -32,7 +32,6 @@ def render_prometheus_yaml(
         "global:",
         "  scrape_interval: 30s",
         "  evaluation_interval: 30s",
-        "  fallback_scrape_protocol: PrometheusText0.0.4",
         "  external_labels:",
         f"    cluster: {yaml_quote(module_id)}",
         '    prometheus_replica: "0"',
@@ -81,6 +80,7 @@ def render_prometheus_yaml(
     lines.extend(
         [
             "  - job_name: central-exporters",
+            "    fallback_scrape_protocol: PrometheusText0.0.4",
             "    file_sd_configs:",
             "      - files:",
             '          - "/etc/prometheus/file_sd/exporters/*.json"',
