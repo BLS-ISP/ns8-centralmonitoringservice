@@ -57,8 +57,62 @@ jobs:
 
       - name: Audit Cockpit UI production dependencies
         run: |
-          npm --prefix hub/ui audit --omit=dev --audit-level=high
-          npm --prefix collector/ui audit --omit=dev --audit-level=high
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          # NS8 Cockpit runs Vue 2.7 (@nethserver/ns8-ui-lib), which requires vue-i18n@8.x.
+          # GHSA-mp7h-j8pr-w35w has no Vue 2 patch (fixed only in Vue 3 vue-i18n >=9) and is
+          # not reachable because locale keys are static ('en', 'de'). Any other high/critical
+          # advisory fails the build.
+          ALLOWED_ADVISORIES = {
+              "https://github.com/advisories/GHSA-mp7h-j8pr-w35w",
+          }
+          BLOCKING_SEVERITIES = {"high", "critical"}
+
+          failures = []
+          for ui_dir in ("hub/ui", "collector/ui"):
+              proc = subprocess.run(
+                  ["npm", "--prefix", ui_dir, "audit", "--omit=dev", "--json"],
+                  capture_output=True,
+                  text=True,
+              )
+              report = json.loads(proc.stdout or "{}")
+              for pkg, info in (report.get("vulnerabilities") or {}).items():
+                  sev = str(info.get("severity") or "").lower()
+                  if sev not in BLOCKING_SEVERITIES:
+                      continue
+                  direct_advisories = [
+                      v for v in (info.get("via") or []) if isinstance(v, dict)
+                  ]
+                  if direct_advisories and all(
+                      v.get("url") in ALLOWED_ADVISORIES for v in direct_advisories
+                  ):
+                      print(f"[{ui_dir}] Exempted known NS8 Vue 2 EOL advisory on {pkg}: {[v.get('url') for v in direct_advisories]}")
+                      continue
+                  # Transitive entries whose 'via' are only package names pointing to an exempted root
+                  if not direct_advisories:
+                      via_pkgs = [v for v in (info.get("via") or []) if isinstance(v, str)]
+                      vulns_map = report.get("vulnerabilities") or {}
+                      if via_pkgs and all(
+                          all(
+                              isinstance(rv, dict) and rv.get("url") in ALLOWED_ADVISORIES
+                              for rv in (vulns_map.get(vp, {}).get("via") or [])
+                              if isinstance(rv, dict)
+                          )
+                          and any(isinstance(rv, dict) for rv in (vulns_map.get(vp, {}).get("via") or []))
+                          for vp in via_pkgs
+                      ):
+                          continue
+                  failures.append((ui_dir, pkg, sev, info.get("via")))
+
+          if failures:
+              for ui_dir, pkg, sev, via in failures:
+                  print(f"ERROR [{ui_dir}] Blocking {sev} vulnerability in {pkg}: {via}", file=sys.stderr)
+              sys.exit(1)
+          print("OK: Cockpit UI production dependency audit passed (0 unexempted high/critical advisories).")
+          PY
 
       - name: Verify built Cockpit UI bundles & NS8 App List logos exist
         run: |
