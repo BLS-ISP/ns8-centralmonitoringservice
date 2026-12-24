@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir --upgrade "pip>=26.3" "setuptools>=84.2.1" && \
            /opt/venv/lib/python*/site-packages/wheel* \
            /opt/venv/lib/python*/site-packages/pkg_resources* \
            /opt/venv/lib/python*/site-packages/_distutils_hack* \
+           /opt/venv/lib/python*/site-packages/distutils-precedence.pth \
            /opt/venv/bin/pip*
 
 FROM docker.io/library/python:3.12-slim
@@ -44,6 +45,7 @@ RUN apt-get update && \
            /usr/local/lib/python*/site-packages/wheel* \
            /usr/local/lib/python*/site-packages/pkg_resources* \
            /usr/local/lib/python*/site-packages/_distutils_hack* \
+           /usr/local/lib/python*/site-packages/distutils-precedence.pth \
            /usr/local/lib/python*/ensurepip \
            /usr/local/bin/pip* && \
     groupadd -g 10001 gateway && \

@@ -351,7 +351,8 @@ def _ensure_bootstrap_auxiliary_configs(config_dir: Path, shared_dir: Path) -> N
         ),
         mode=0o644,
     )
-    (config_dir / "grafana" / "provisioning" / "datasources").mkdir(parents=True, exist_ok=True)
+    for prov_sub in ("datasources", "plugins", "alerting", "notifiers", "access-control"):
+        (config_dir / "grafana" / "provisioning" / prov_sub).mkdir(parents=True, exist_ok=True)
 
     ldap_toml = config_dir / "grafana" / "ldap.toml"
     if not ldap_toml.exists():

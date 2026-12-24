@@ -558,9 +558,11 @@ jobs:
           html = decode_checked("/login", st, hdrs, raw).decode("utf-8")
           assert "grafana" in html.lower(), "Expected Grafana shell in /login HTML"
 
-          # B) Fetch EVERY /public/build/* JS and CSS asset referenced in /login through hub-gateway
-          assets = sorted(set(re.findall(r'(?:src|href)="(/public/build/[^"]+)"', html)))
-          assert len(assets) >= 2, f"Expected frontend /public/build/* bundles in /login HTML, found: {assets}"
+          # B) Fetch EVERY public/build/* JS and CSS asset referenced in /login through hub-gateway
+          #    (Grafana uses <base href="/"> with relative "public/build/..." URLs)
+          raw_assets = sorted(set(re.findall(r'(?:src|href)="(/?public/build/[^"]+)"', html)))
+          assets = [a if a.startswith("/") else f"/{a}" for a in raw_assets]
+          assert len(assets) >= 2, f"Expected frontend public/build/* bundles in /login HTML, found: {assets}"
           print(f"Verifying {len(assets)} frontend /public/build/* assets through hub-gateway with gzip...")
           for asset in assets:
               ast, ahdrs, araw = raw_get(asset)
@@ -569,6 +571,7 @@ jobs:
               print(f"  OK {asset} (enc={ahdrs.get('content-encoding', 'plain')}, wire={len(araw)}B, decoded={len(decoded)}B)")
 
           # C) Authenticated API checks through hub-gateway: Org 1, >= 6 dashboards, prometheus & loki plugins & migrated datasources
+          import time
           auth_hdr = {
               "Authorization": "Basic " + base64.b64encode(b"admin:CiSmokePassword123!").decode("ascii")
           }
@@ -581,14 +584,20 @@ jobs:
           print(f"Provisioned Grafana 13.4 dashboards loaded through hub-gateway: {len(dashboards)}")
           assert len(dashboards) >= 6, f"Expected >= 6 dashboards, got {len(dashboards)}"
 
-          st, hdrs, raw = raw_get("/api/plugins", auth_hdr)
-          plugins = json.loads(decode_checked("/api/plugins", st, hdrs, raw))
-          plugin_ids = {p.get("id") for p in plugins if p.get("enabled", True)}
+          # Grafana 13 loads bundled catalog plugins via plugin.backgroundinstaller right after HTTP listen
+          plugin_ids = set()
+          for _ in range(30):
+              st, hdrs, raw = raw_get("/api/plugins", auth_hdr)
+              plugins = json.loads(decode_checked("/api/plugins", st, hdrs, raw))
+              plugin_ids = {p.get("id") for p in plugins if p.get("enabled", True)}
+              if {"prometheus", "loki"}.issubset(plugin_ids):
+                  break
+              time.sleep(1)
           for required_plugin in ("prometheus", "loki"):
               assert required_plugin in plugin_ids, (
-                  f"Required Grafana datasource plugin {required_plugin!r} missing from 13.4.0-distroless! Found: {sorted(plugin_ids)}"
+                  f"Required Grafana datasource plugin {required_plugin!r} missing from 13.4.1-distroless! Found: {sorted(plugin_ids)}"
               )
-          print("Verified bundled Grafana 13.4 datasource plugins present & enabled: prometheus, loki")
+          print("Verified bundled Grafana 13.4.1 datasource plugins present & enabled: prometheus, loki")
 
           st, hdrs, raw = raw_get("/api/datasources", auth_hdr)
           ds_list = json.loads(decode_checked("/api/datasources", st, hdrs, raw))
