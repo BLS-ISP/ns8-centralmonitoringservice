@@ -1,6 +1,6 @@
 # Central Monitoring Collector (`central-monitoring-collector`)
 
-Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.2.0`).
+Developer and operator reference for the **Central Monitoring Collector** NethServer 8 rootless application module (`v1.2.1`).
 
 Central Monitoring Collector is a lightweight, rootless site telemetry and log shipper installed on customer NethServer 8 clusters (`min-core >= 3.0.0`, Rocky Linux 9 and Debian 12). It harvests local NS8 host metrics, Restic backup states, rootless/rootful NS8 pod & container `cgroups v2` resource usage, systemd journal logs, and customer LAN infrastructure (Proxmox VE, Windows Server, Linux, SNMP v2c/v3 appliances, custom exporters, and LAN Syslog), delivering all telemetry outbound over TLS (`HTTPS :443`) to **Central Monitoring Hub** with local disk-backed Write-Ahead Log (WAL) buffering.
 

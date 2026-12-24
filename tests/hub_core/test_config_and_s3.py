@@ -70,9 +70,15 @@ def test_local_mode_config_rendering_disables_s3_and_points_to_prometheus(ns8_en
     assert "http_addr = 127.0.0.1" in grafana_ini
     assert "http_port = 3000" in grafana_ini
     assert "domain = hub.msp.example.com" in grafana_ini
+    assert "enable_gzip = true" in grafana_ini
+    assert "wal = true" in grafana_ini
+    assert "max_open_conn = 1" in grafana_ini
+    assert "locking_attempt_timeout_sec = 30" in grafana_ini
+    assert "query_retries = 5" in grafana_ini
     assert "allow_sign_up = false" in grafana_ini
-    assert "[alerting]\nenabled = false" in grafana_ini
+    assert "[alerting]\n" not in grafana_ini
     assert "[unified_alerting]\nenabled = false" in grafana_ini
+    assert "[plugins]\npublic_key_retrieval_disabled = true" in grafana_ini
 
     # Starter dashboards copied into config/grafana/dashboards
     dashboards = list((ns8_env.config_dir / "grafana" / "dashboards").glob("*.json"))

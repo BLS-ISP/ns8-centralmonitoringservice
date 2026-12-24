@@ -145,8 +145,15 @@ def dump_state(
         _online_sqlite_backup(explicit_db, bak_target)
         db_dumped = True
     else:
-        # Try running container sqlite3 .backup first, then rootless volume mountpoint fallback
-        if shutil.which("podman") is not None:
+        # Prefer direct host-side WAL-safe Python sqlite3 backup from the rootless
+        # Podman volume mountpoint (Grafana 13 distroless has no sqlite3 binary),
+        # falling back to in-container sqlite3 .backup only if the host path is unavailable.
+        vol_mp = _resolve_podman_volume_mount("grafana-data", runner)
+        if vol_mp and (vol_mp / "grafana.db").is_file():
+            _online_sqlite_backup(vol_mp / "grafana.db", bak_target)
+            db_dumped = True
+
+        if not db_dumped and shutil.which("podman") is not None:
             exec_proc = _safe_run(
                 runner,
                 [
@@ -170,12 +177,6 @@ def dump_state(
                 if cp_proc is not None and cp_proc.returncode == 0 and bak_target.is_file():
                     os.chmod(bak_target, 0o600)
                     db_dumped = True
-
-        if not db_dumped:
-            vol_mp = _resolve_podman_volume_mount("grafana-data", runner)
-            if vol_mp and (vol_mp / "grafana.db").is_file():
-                _online_sqlite_backup(vol_mp / "grafana.db", bak_target)
-                db_dumped = True
 
     am_dumped = False
     explicit_am = alertmanager_data_dir or (

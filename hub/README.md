@@ -1,6 +1,6 @@
 # Central Monitoring Hub (`central-monitoring-hub`)
 
-Developer and operator reference for the **Central Monitoring Hub** NethServer 8 rootless application module (`v1.2.0`).
+Developer and operator reference for the **Central Monitoring Hub** NethServer 8 rootless application module (`v1.2.1`).
 
 Central Monitoring Hub provides a turnkey, multi-tenant MSP observability, logging, alerting, and customer portal platform running inside a single rootless Podman pod on NethServer 8 (`min-core >= 3.0.0`, Rocky Linux 9 and Debian 12).
 
@@ -44,9 +44,9 @@ flowchart LR
 
 | Container / Service | Pinned OCI Image | Pod Loopback Port(s) | Role & Security Boundary |
 |---|---|---|---|
-| `hub-gateway` (Public Listener) | `ghcr.io/bls-isp/central-monitoring-hub-gateway:1.1.0` | `0.0.0.0:8080` -> Host `127.0.0.1:${TCP_PORT}` | Validates per-tenant `cms_v1_*` Bearer tokens (`SHA-256`), enforces tenant labels on Remote-Write & `X-Scope-OrgID` on Loki push, reverse-proxies Grafana UI while blocking `/metrics`, `/metrics/*`, mutating `/api/datasources`, `/api/alertmanager`, `/api/ruler`, and `/api/v1/provisioning` (`403 FORBIDDEN`). |
+| `hub-gateway` (Public Listener) | `ghcr.io/bls-isp/central-monitoring-hub-gateway:1.2.1` | `0.0.0.0:8080` -> Host `127.0.0.1:${TCP_PORT}` | Validates per-tenant `cms_v1_*` Bearer tokens (`SHA-256`), enforces tenant labels on Remote-Write & `X-Scope-OrgID` on Loki push, lossless-streams Grafana UI (`auto_decompress=False`, RFC 9113 HTTP/2 Cookie merging) while blocking `/metrics`, `/metrics/*`, mutating `/api/datasources`, `/api/alertmanager`, `/api/ruler`, and `/api/v1/provisioning` (`403 FORBIDDEN`). |
 | `hub-gateway` (`alert_relay`) | *(same container, internal listener)* | `127.0.0.1:9097` *(pod-only)* | Handles Ntfy/Gotify push notification relay (`POST /alert-relay/ntfy` & `POST /alert-relay/gotify`), health probe (`GET /-/healthy`), and local Hub NS8 host + `cgroups v2` pod metrics (`GET /metrics/ns8-node`). |
-| `grafana` | `docker.io/grafana/grafana:13.4.0-distroless-slim` | `127.0.0.1:3000` | Multi-Org visualization portal (`Org 1` MSP NOC view + isolated Customer Organizations `oid > 1` with 6 locked Enterprise NOC dashboards and AD/LDAP SSO). |
+| `grafana` | `docker.io/grafana/grafana:13.4.0-distroless` | `127.0.0.1:3000` | Multi-Org visualization portal (`Org 1` MSP NOC view + isolated Customer Organizations `oid > 1` with 6 locked Enterprise NOC dashboards, bundled `prometheus` & `loki` plugins, and AD/LDAP SSO). |
 | `loki` | `docker.io/grafana/loki:3.7.11` | `127.0.0.1:3100` | Multi-tenant log storage (`auth_enabled: true`) isolating every customer stream into its own `X-Scope-OrgID` tenant index. |
 | `prometheus` | `quay.io/prometheus/prometheus:v3.13.7` | `127.0.0.1:9090` | Central TSDB (`--web.enable-remote-write-receiver`, `--web.enable-lifecycle`), evaluates 6 fleet rule packs (81 rules) + custom rules, scrapes Blackbox, SNMP, Federation, and optional `hub-ns8-node`. |
 | `alertmanager` | `quay.io/prometheus/alertmanager:v0.35.1` | `127.0.0.1:9093` | Deduplicates, groups, silences (v2 API), and routes alerts directly to NS8 Smarthost SMTP, customer contacts, PSA webhooks, MS Teams, Slack, Telegram, and `:9097` push relays (`--cluster.listen-address=` disabled). |

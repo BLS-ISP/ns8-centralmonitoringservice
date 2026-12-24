@@ -1,4 +1,4 @@
-# NS8 Central Monitoring Service (`v1.2.0`)
+# NS8 Central Monitoring Service (`v1.2.1`)
 
 Multi-tenant open-source observability, metrics, and centralized logging platform for **Managed Service Providers (MSPs)** built on **NethServer 8 (NS8)** — engineered as a drop-in replacement for legacy fleet monitoring systems (**PRTG, Checkmk, and Zabbix**) across **> 1,500 monitored systems**.
 

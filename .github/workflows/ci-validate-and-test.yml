@@ -458,27 +458,153 @@ jobs:
             quay.io/prometheus/snmp-exporter:v0.31.0 \
             --dry-run --config.file=/cfg/snmp.yml
 
-      - name: Smoke-test Grafana 13.4.0-distroless-slim boot, provisioning & API
+      - name: E2E-test Grafana 11.2.2 -> 13.4.0-distroless upgrade, bundled plugins & real hub-gateway gzip/asset proxying
         run: |
           set -euo pipefail
-          mkdir -p /tmp/ns8-cms-grafana-data
+          rm -rf /tmp/ns8-cms-grafana-data /tmp/ns8-cms-gw-state
+          mkdir -p /tmp/ns8-cms-grafana-data /tmp/ns8-cms-gw-state
           chmod 0777 /tmp/ns8-cms-grafana-data
-          docker run -d --rm --name grafana-v13-smoke --network host \
+          printf '{"tenants": []}\n' > /tmp/ns8-cms-gw-state/tenants.json
+          chmod 0644 /tmp/ns8-cms-gw-state/tenants.json
+
+          # Build real hub-gateway container to test end-to-end browser traffic through proxy.py
+          docker build -t central-monitoring-hub-gateway:ci-e2e -f hub/gateway/Containerfile hub/gateway
+
+          # 1. Seed a real Grafana 11.2.2 SQLite database with prometheus & loki datasources
+          docker run -d --rm --name grafana-v11-seed --network host \
+            --user 0:0 \
             -e GF_SECURITY_ADMIN_PASSWORD=CiSmokePassword123! \
             -v "/tmp/ns8-cms-ci-configs/config/grafana:/etc/grafana:ro" \
             -v "/tmp/ns8-cms-grafana-data:/var/lib/grafana" \
-            docker.io/grafana/grafana:13.4.0-distroless-slim
-          trap 'docker logs grafana-v13-smoke 2>&1 | tail -n 60 || true; docker stop -t 10 grafana-v13-smoke >/dev/null 2>&1 || true' EXIT
+            docker.io/grafana/grafana-oss:11.2.2
+          trap 'docker logs grafana-v11-seed 2>&1 | tail -n 60 || true; docker stop -t 10 grafana-v11-seed >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 45); do
             if curl -sf http://127.0.0.1:3000/api/health >/dev/null; then break; fi
             sleep 1
           done
-          curl -sf http://127.0.0.1:3000/api/health | tee /tmp/grafana-health.json
-          curl -sf -u "admin:CiSmokePassword123!" http://127.0.0.1:3000/api/orgs | grep -q '"id":1'
-          DASH_COUNT="$(curl -sf -u "admin:CiSmokePassword123!" 'http://127.0.0.1:3000/api/search?type=dash-db' | python -c 'import json,sys; print(len(json.load(sys.stdin)))')"
-          echo "Provisioned Grafana 13.4 dashboards loaded: ${DASH_COUNT}"
-          test "${DASH_COUNT}" -ge 6
-          docker stop -t 10 grafana-v13-smoke
+          curl -sf -u "admin:CiSmokePassword123!" -H "Content-Type: application/json" \
+            -d '{"name":"Prometheus","uid":"prometheus","type":"prometheus","access":"proxy","url":"http://127.0.0.1:9090","isDefault":true}' \
+            http://127.0.0.1:3000/api/datasources >/dev/null
+          curl -sf -u "admin:CiSmokePassword123!" -H "Content-Type: application/json" \
+            -d '{"name":"Loki","uid":"loki","type":"loki","access":"proxy","url":"http://127.0.0.1:3100"}' \
+            http://127.0.0.1:3000/api/datasources >/dev/null
+          docker stop -t 15 grafana-v11-seed
+          trap - EXIT
+
+          # 2. In-place upgrade to Grafana 13.4.0-distroless (with bundled prometheus & loki plugins)
+          docker run -d --rm --name grafana-v13-e2e --network host \
+            --user 0:0 \
+            -e GF_SECURITY_ADMIN_PASSWORD=CiSmokePassword123! \
+            -v "/tmp/ns8-cms-ci-configs/config/grafana:/etc/grafana:ro" \
+            -v "/tmp/ns8-cms-grafana-data:/var/lib/grafana" \
+            docker.io/grafana/grafana:13.4.0-distroless
+          docker run -d --rm --name hub-gateway-ci-e2e --network host \
+            --user 0:0 \
+            -e HUB_STATE_DIR=/state \
+            -e GRAFANA_UPSTREAM_URL=http://127.0.0.1:3000 \
+            -v "/tmp/ns8-cms-gw-state:/state:ro" \
+            central-monitoring-hub-gateway:ci-e2e
+          trap 'docker logs grafana-v13-e2e 2>&1 | tail -n 80 || true; docker logs hub-gateway-ci-e2e 2>&1 | tail -n 60 || true; docker stop -t 10 hub-gateway-ci-e2e grafana-v13-e2e >/dev/null 2>&1 || true' EXIT
+
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:3000/api/health >/dev/null && curl -sf http://127.0.0.1:8080/-/healthy >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          # 3. Verify real browser requests through hub-gateway (:8080 -> :3000):
+          #    - Gzipped /login HTML decodes cleanly (valid gzip magic 1f 8b when Content-Encoding: gzip)
+          #    - ALL <script src="/public/build/..."> and <link href="/public/build/..."> bundles decode cleanly
+          #    - Bundled prometheus & loki datasource plugins are installed and enabled
+          #    - Upgraded Org 1 datasources & >= 6 dashboards load cleanly
+          #    - Security guard still blocks /metrics with 403
+          python - <<'PY'
+          import base64
+          import gzip
+          import http.client
+          import json
+          import re
+          import sys
+
+          def raw_get(path, headers=None):
+              conn = http.client.HTTPConnection("127.0.0.1", 8080, timeout=30)
+              hdrs = {"Accept-Encoding": "gzip, deflate, br, zstd", "Host": "monitoring.msp.example.com"}
+              if headers:
+                  hdrs.update(headers)
+              conn.request("GET", path, headers=hdrs)
+              resp = conn.getresponse()
+              body = resp.read()
+              res_headers = {k.lower(): v for k, v in resp.getheaders()}
+              conn.close()
+              return resp.status, res_headers, body
+
+          def decode_checked(path, status, hdrs, body):
+              assert status == 200, f"{path} returned HTTP {status}: {body[:200]!r}"
+              enc = hdrs.get("content-encoding", "").lower()
+              if enc == "gzip":
+                  assert body[:2] == b"\x1f\x8b", (
+                      f"{path} declared Content-Encoding: gzip but body is NOT valid gzip (starts with {body[:32]!r})!"
+                  )
+                  return gzip.decompress(body)
+              assert enc in ("", "identity"), f"Unexpected encoding {enc!r} on {path}"
+              return body
+
+          # A) /login HTML shell through hub-gateway with browser Accept-Encoding
+          st, hdrs, raw = raw_get("/login")
+          assert hdrs.get("content-encoding", "").lower() == "gzip", (
+              f"Expected Grafana 13 gzip on /login, got headers={hdrs}"
+          )
+          html = decode_checked("/login", st, hdrs, raw).decode("utf-8")
+          assert "grafana" in html.lower(), "Expected Grafana shell in /login HTML"
+
+          # B) Fetch EVERY /public/build/* JS and CSS asset referenced in /login through hub-gateway
+          assets = sorted(set(re.findall(r'(?:src|href)="(/public/build/[^"]+)"', html)))
+          assert len(assets) >= 2, f"Expected frontend /public/build/* bundles in /login HTML, found: {assets}"
+          print(f"Verifying {len(assets)} frontend /public/build/* assets through hub-gateway with gzip...")
+          for asset in assets:
+              ast, ahdrs, araw = raw_get(asset)
+              decoded = decode_checked(asset, ast, ahdrs, araw)
+              assert len(decoded) > 0, f"Empty decoded asset: {asset}"
+              print(f"  OK {asset} (enc={ahdrs.get('content-encoding', 'plain')}, wire={len(araw)}B, decoded={len(decoded)}B)")
+
+          # C) Authenticated API checks through hub-gateway: Org 1, >= 6 dashboards, prometheus & loki plugins & migrated datasources
+          auth_hdr = {
+              "Authorization": "Basic " + base64.b64encode(b"admin:CiSmokePassword123!").decode("ascii")
+          }
+          st, hdrs, raw = raw_get("/api/orgs", auth_hdr)
+          orgs = json.loads(decode_checked("/api/orgs", st, hdrs, raw))
+          assert any(o.get("id") == 1 for o in orgs), f"Org 1 missing: {orgs}"
+
+          st, hdrs, raw = raw_get("/api/search?type=dash-db", auth_hdr)
+          dashboards = json.loads(decode_checked("/api/search?type=dash-db", st, hdrs, raw))
+          print(f"Provisioned Grafana 13.4 dashboards loaded through hub-gateway: {len(dashboards)}")
+          assert len(dashboards) >= 6, f"Expected >= 6 dashboards, got {len(dashboards)}"
+
+          st, hdrs, raw = raw_get("/api/plugins", auth_hdr)
+          plugins = json.loads(decode_checked("/api/plugins", st, hdrs, raw))
+          plugin_ids = {p.get("id") for p in plugins if p.get("enabled", True)}
+          for required_plugin in ("prometheus", "loki"):
+              assert required_plugin in plugin_ids, (
+                  f"Required Grafana datasource plugin {required_plugin!r} missing from 13.4.0-distroless! Found: {sorted(plugin_ids)}"
+              )
+          print("Verified bundled Grafana 13.4 datasource plugins present & enabled: prometheus, loki")
+
+          st, hdrs, raw = raw_get("/api/datasources", auth_hdr)
+          ds_list = json.loads(decode_checked("/api/datasources", st, hdrs, raw))
+          ds_types = {d.get("type") for d in ds_list}
+          assert {"prometheus", "loki"}.issubset(ds_types), (
+              f"Upgraded 11.2.2 -> 13.4.0 datasources missing! Found: {ds_list}"
+          )
+          print("Verified 11.2.2 -> 13.4.0 SQLite in-place upgrade preserved prometheus & loki datasources.")
+
+          # D) Security guard check through hub-gateway
+          st_m, _, _ = raw_get("/metrics")
+          assert st_m == 403, f"Expected 403 on /metrics, got {st_m}"
+          print("E2E Grafana 13.4.0-distroless + hub-gateway gzip/asset/plugin/upgrade test PASSED!")
+          PY
+
+          docker stop -t 10 hub-gateway-ci-e2e grafana-v13-e2e
           trap - EXIT
 
       - name: Smoke-test prom-label-proxy (v0.16.2), Thanos (v0.42.5) & PVE Exporter (3.12.0)
@@ -543,7 +669,7 @@ jobs:
               ("prometheus", "quay.io/prometheus/prometheus:v3.13.7", False),
               ("alertmanager", "quay.io/prometheus/alertmanager:v0.35.1", False),
               ("loki", "docker.io/grafana/loki:3.7.11", False),
-              ("grafana", "docker.io/grafana/grafana:13.4.0-distroless-slim", False),
+              ("grafana", "docker.io/grafana/grafana:13.4.0-distroless", False),
               ("prom-label-proxy", "quay.io/prometheuscommunity/prom-label-proxy:v0.16.2", False),
               ("blackbox-exporter", "quay.io/prometheus/blackbox-exporter:v0.30.0", False),
               ("snmp-exporter", "quay.io/prometheus/snmp-exporter:v0.31.0", False),

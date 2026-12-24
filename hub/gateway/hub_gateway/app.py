@@ -60,6 +60,7 @@ class GatewaySettings:
     auth_rate_limit_max_failures: int = 20
     auth_rate_limit_window_seconds: float = 300.0
     upstream_timeout_seconds: float = 30.0
+    grafana_proxy_read_timeout_seconds: float = 120.0
 
     @classmethod
     def from_env(cls) -> GatewaySettings:
@@ -390,7 +391,12 @@ def create_gateway_app(settings: GatewaySettings) -> web.Application:
 
     async def handle_grafana_catchall(request: web.Request) -> web.StreamResponse:
         session: aiohttp.ClientSession = request.app[HTTP_SESSION_KEY]
-        return await proxy_http_to_grafana(request, session, settings.grafana_upstream_url)
+        return await proxy_http_to_grafana(
+            request,
+            session,
+            settings.grafana_upstream_url,
+            read_timeout_seconds=settings.grafana_proxy_read_timeout_seconds,
+        )
 
     app.router.add_get("/-/healthy", handle_healthy)
     app.router.add_post("/api/v1/write", handle_prom_remote_write)

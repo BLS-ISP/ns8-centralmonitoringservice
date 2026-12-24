@@ -2465,8 +2465,10 @@ async def test_11_v102_live_ad_ldap_discovery_tester_and_multi_user_customer_por
         assert 'group_dn = "*"' not in ldap_toml
 
         grafana_ini = (hub.config_dir / "grafana" / "grafana.ini").read_text(encoding="utf-8")
-        assert "[alerting]\nenabled = false" in grafana_ini
+        assert "[alerting]\n" not in grafana_ini
         assert "[unified_alerting]\nenabled = false" in grafana_ini
+        assert "[plugins]\npublic_key_retrieval_disabled = true" in grafana_ini
+        assert "enable_gzip = true" in grafana_ini
         assert "skip_org_role_sync = false" in grafana_ini
 
         # 3. Live `test-ldap-user` action: direct Admin (`Genera`), nested Editor (`n.engineer`),
@@ -3984,7 +3986,7 @@ async def test_15_v111_ns8_app_drawer_logos_ns8_apps_9of9_compliance_and_repomd(
             shot_file = repomd_v111_out / shot_rel
             assert shot_file.is_file(), f"Missing copied screenshot {shot_file}"
             _verify_png_header_and_crc(shot_file.read_bytes())
-        assert entry["versions"][0]["tag"] == "1.2.0"
+        assert entry["versions"][0]["tag"] == "1.2.1"
 
 
 
