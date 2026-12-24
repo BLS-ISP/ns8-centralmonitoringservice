@@ -246,7 +246,6 @@ def render_grafana_ini(*, host: str, ldap_enabled: bool, secret_key: str) -> str
         "type = sqlite3",
         "path = /var/lib/grafana/grafana.db",
         "wal = true",
-        "max_open_conn = 1",
         "locking_attempt_timeout_sec = 30",
         "query_retries = 5",
         "",

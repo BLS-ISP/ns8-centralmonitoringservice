@@ -72,7 +72,7 @@ def test_local_mode_config_rendering_disables_s3_and_points_to_prometheus(ns8_en
     assert "domain = hub.msp.example.com" in grafana_ini
     assert "enable_gzip = true" in grafana_ini
     assert "wal = true" in grafana_ini
-    assert "max_open_conn = 1" in grafana_ini
+    assert "max_open_conn = 1" not in grafana_ini
     assert "locking_attempt_timeout_sec = 30" in grafana_ini
     assert "query_retries = 5" in grafana_ini
     assert "allow_sign_up = false" in grafana_ini

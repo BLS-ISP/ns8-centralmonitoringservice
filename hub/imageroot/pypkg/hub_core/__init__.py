@@ -15,7 +15,7 @@ PINNED_IMAGES: Final[dict[str, str]] = {
     "PROMETHEUS_IMAGE": "quay.io/prometheus/prometheus:v3.13.7",
     "ALERTMANAGER_IMAGE": "quay.io/prometheus/alertmanager:v0.35.1",
     "LOKI_IMAGE": "docker.io/grafana/loki:3.7.11",
-    "GRAFANA_OSS_IMAGE": "docker.io/grafana/grafana:13.4.0-distroless",
+    "GRAFANA_OSS_IMAGE": "docker.io/grafana/grafana:13.4.1-distroless",
     "PROM_LABEL_PROXY_IMAGE": "quay.io/prometheuscommunity/prom-label-proxy:v0.16.2",
     "BLACKBOX_EXPORTER_IMAGE": "quay.io/prometheus/blackbox-exporter:v0.30.0",
     "SNMP_EXPORTER_IMAGE": "quay.io/prometheus/snmp-exporter:v0.31.0",
